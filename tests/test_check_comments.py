@@ -1,6 +1,7 @@
 """scripts/check_comments.py: the comments the No comments rule keeps and the ones it fails."""
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 
@@ -40,6 +41,7 @@ PY_KEEP = {
     "public function docstring": 'def run():\n    """Run it."""\n',
     "public class and method docstrings": 'class Job:\n    """A job."""\n\n    def start(self):\n        """Start it."""\n',
     "docstring under a module-level if": 'if True:\n    def run():\n        """Run it."""\n',
+    "method docstring under a class-level if": 'class Job:\n    if True:\n        def start(self):\n            """Start."""\n',
     "comment text inside a string": 'x = "# not a comment"\n',
 }
 
@@ -60,6 +62,10 @@ PY_KILL = {
     "method of a private class": ('class _Job:\n    def start(self):\n        """Start."""\n', [3]),
     "private class docstring": ('class _Job:\n    """A job."""\n', [2]),
     "nested class docstring": ('class Job:\n    class Options:\n        """Options."""\n', [3]),
+    "function inside a method under a class-level if": (
+        'class Job:\n    if True:\n        def start(self):\n            def step():\n                """Step."""\n',
+        [5],
+    ),
     "attribute doc comment": ("class Job:\n    #: the id\n    id: str\n", [2]),
 }
 
@@ -97,6 +103,15 @@ JS_KEEP = {
     "regex literal": "const re = /\\/\\*.*\\*\\//g;\nconst s = x.replace(/\\/\\//, '');\n",
     "jsx closing tags": "const el = <p>a</p>;\nconst b = <br />;\n",
     "apostrophe in jsx text": "const el = <p>Don't stop</p>;\n",
+    "scoped eslint rule": "// eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy\nlet x: any;\n",
+    "doc on a declaration in an export list": "/** Run. */\nfunction run() {}\nexport { run };\n",
+    "doc on a renamed export": "/** Run. */\nasync function run() {}\nexport { run as start, type Shape };\n",
+    "doc on a default-exported binding": "/** Run. */\nconst run = () => 1;\nexport default run;\n",
+    "doc on a member of a list-exported interface": (
+        "interface Props {\n  /** Label */\n  label: string;\n}\nexport type { Props };\n"
+    ),
+    "regex after a control condition": "if (ready) /[/*]/.test(value);\n",
+    "regex after for-of": "for (const x of /a/.exec(s) ?? []) use(x);\n",
 }
 
 JS_KILL = {
@@ -106,6 +121,7 @@ JS_KILL = {
     "section banner": ("// Models ---------\nconst x = 1;\n", [1]),
     "todo without link": ("// TODO: faster\nconst x = 1;\n", [1]),
     "eslint disable without a rule": ("// eslint-disable-next-line\nconsole.log(1);\n", [1]),
+    "eslint disable with only a description": ("// eslint-disable-next-line -- workaround\nfoo();\n", [1]),
     "ts-ignore": ("// @ts-ignore\nconst x: number = 'a';\n", [1]),
     "bare ts-expect-error": ("// @ts-expect-error\nconst x: number = 'a';\n", [1]),
     "doc on a private function": ("/** Help. */\nfunction helper() {}\n", [1]),
@@ -120,6 +136,10 @@ JS_KILL = {
     "comment after a closing tag": ("const el = <p>a</p>; // label\n", [1]),
     "comment after a template": ("const a = `x${y}z`; // joined\n", [1]),
     "comment after a regex": ("const re = /a\\/b/; // slash\n", [1]),
+    "doc on a helper beside an export list": ("/** Help. */\nfunction help() {}\nexport { run };\n", [1]),
+    "comment after division by a call": ("const x = count() / 2; // half\n", [1]),
+    "comment after division by a variable named of": ("const of = 6;\nconst x = of / 2; // note\n", [2]),
+    "comment after division by a member named return": ("const x = a.return / 2; // note\n", [1]),
 }
 
 
@@ -145,6 +165,19 @@ def test_main_reports_and_fails(tmp_path, capsys):
 
 def test_other_files_are_not_checked(tmp_path):
     assert check_comments.violations(tmp_path / "config.yaml", "# a comment\n") == []
+
+
+def test_tracked_files_skip_unstaged_deletions(tmp_path, monkeypatch):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_kept.py").write_text("x = 1\n")
+    (tmp_path / "tests" / "test_é.py").write_text("x = 1\n")
+    (tmp_path / "tests" / "test_gone.py").write_text("x = 1\n")
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    (tmp_path / "tests" / "test_gone.py").unlink()
+    monkeypatch.setattr(check_comments, "ROOT", tmp_path)
+    names = sorted(path.name for path in check_comments.tracked_files())
+    assert names == ["test_kept.py", "test_é.py"]
 
 
 def test_the_repository_has_no_comments(capsys):
