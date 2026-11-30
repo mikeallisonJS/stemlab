@@ -12,7 +12,6 @@ type Tab = "recipe" | "run" | "results" | "models";
 const STORED_RECIPE = "stemlab.recipe";
 const BLANK: RecipeData = { name: "new-recipe", nodes: {} };
 
-/** The desktop shell's storage outlives the page's origin, which changes with the server's port */
 const storage = (): Pick<Storage, "getItem" | "setItem"> => window.stemlab?.storage ?? localStorage;
 
 function storedRecipe(): RecipeData | null {
@@ -24,7 +23,6 @@ function storedRecipe(): RecipeData | null {
   }
 }
 
-/** Fold a runner event into a job, the same way the server does. */
 function applyEvent(job: Job, event: JobEvent): Job {
   const name = event.node;
   if (event.type === "job_done" && event.status) return { ...job, status: event.status as Job["status"] };
@@ -46,7 +44,6 @@ function applyEvent(job: Job, event: JobEvent): Job {
 }
 
 export function App() {
-  // #models etc. opens on that tab
   const [tab, setTab] = useState<Tab>(() => {
     const wanted = window.location.hash.slice(1);
     return wanted === "run" || wanted === "results" || wanted === "models" ? wanted : "recipe";
@@ -68,7 +65,6 @@ export function App() {
     try {
       storage().setItem(STORED_RECIPE, JSON.stringify(next));
     } catch {
-      // storage full or unavailable: the recipe just is not remembered
     }
   }, []);
 
@@ -87,7 +83,6 @@ export function App() {
       .then(async (loaded) => {
         setSchema(loaded);
         setFatal(null);
-        // First visit: start from a shipped example instead of an empty canvas
         if (!storedRecipe()) {
           const examples = await api.recipes().catch(() => []);
           const start = examples.find((item) => item.name === "vocals-instrumental") ?? examples[0];
@@ -99,7 +94,6 @@ export function App() {
     refreshJobs();
   }, [refreshModels, refreshJobs, setRecipe]);
 
-  // Check the recipe against the installed models shortly after every change
   useEffect(() => {
     if (!schema) return;
     let stale = false;
@@ -115,7 +109,6 @@ export function App() {
     };
   }, [recipe, schema, models]);
 
-  // Follow every job that is still going over its websocket
   useEffect(() => {
     for (const job of jobs) {
       if ((job.status !== "queued" && job.status !== "running") || following.current.has(job.id)) continue;
@@ -128,7 +121,6 @@ export function App() {
           seen.add(event.seq);
           setLogs((current) => ({ ...current, [id]: [...(current[id] ?? []), event] }));
           setJobs((current) => current.map((item) => (item.id === id ? applyEvent(item, event) : item)));
-          // Finished nodes carry stems and metrics that only the server knows in full
           if (event.type === "node_finished" || event.type === "job_done" || event.type === "run_started") {
             api.job(id).then((fresh) => setJobs((current) => current.map((item) => (item.id === id ? fresh : item)))).catch(() => undefined);
           }

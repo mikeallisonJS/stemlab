@@ -40,9 +40,6 @@ def read(path):
     return data.T, rate
 
 
-# The basics ------------------------------------------------------------------------
-
-
 def test_separate_then_export_writes_stems_and_run_json(clip, tmp_path, registry):
     record, events = run(SEPARATE_EXPORT, clip, tmp_path, registry)
     out = tmp_path / "out"
@@ -71,7 +68,6 @@ def test_run_json_records_what_is_needed_to_reproduce(clip, tmp_path, registry, 
     assert record["backends"] == {"msst": {"fake": "1.0"}}
 
     node = record["nodes"]["split"]
-    # Fully resolved: every knob the backend has, with the device chosen
     assert set(node["params"]) == set(fake_backend.supported_params)
     assert node["params"]["device"] == "cpu" and node["params"]["dtype"] == "fp32"
     assert node["params"] == fake_backend.calls[0]["params"]
@@ -86,9 +82,6 @@ def test_progress_and_node_events(clip, tmp_path, registry):
     fractions = [event["fraction"] for event in events if event["type"] == "node_progress" and event["node"] == "vox"]
     assert fractions and fractions == sorted(fractions) and fractions[-1] == 1.0
     assert all(event["run_id"] == events[0]["run_id"] for event in events)
-
-
-# Graph operations -----------------------------------------------------------------
 
 
 def test_subtract_gives_a_sample_exact_complement(clip, tmp_path, registry):
@@ -146,7 +139,6 @@ nodes:
     mix, _ = audio.load(clip)
     assert combined.shape == mix.shape, "the ensemble keeps the length of its inputs"
     assert np.isfinite(combined).all()
-    # Both inputs are mix * 0.5, so every method must return that
     assert np.allclose(combined, mix * 0.5, atol=2e-3)
 
 
@@ -184,7 +176,6 @@ nodes:
 """
     record, _ = run(text, clip, tmp_path, registry)
     metrics = record["nodes"]["check"]["info"]["metrics"]
-    # vocals (0.5) + drums (0.25) leave a quarter of the mix: -12 dB
     assert metrics["residual_vs_mix_db"] == pytest.approx(-12.04, abs=0.05)
     assert set(metrics["stems"]) == {"split.vocals", "split.drums"}
     residual, _ = read(record["nodes"]["check"]["stems"]["residual"])
@@ -223,9 +214,6 @@ nodes:
     assert (info.samplerate, info.subtype) == (22050, "PCM_16")
     assert info.frames == pytest.approx(5 * 22050, abs=2)
     assert record["outputs"][0]["path"] == str(written)
-
-
-# Parameters -----------------------------------------------------------------------
 
 
 def test_parameter_layers_override_each_other_in_order(clip, tmp_path, registry, fake_backend):
@@ -278,9 +266,6 @@ def test_models_and_stems_are_checked_before_anything_runs(clip, tmp_path, regis
     assert not (tmp_path / "out").exists()
 
 
-# Caching --------------------------------------------------------------------------
-
-
 def test_rerunning_a_recipe_reuses_the_cache(clip, tmp_path, registry, fake_backend):
     first, _ = run(VOCALS_INSTRUMENTAL, clip, tmp_path, registry)
     second, events = run(VOCALS_INSTRUMENTAL, clip, tmp_path, registry)
@@ -297,7 +282,6 @@ def test_cache_follows_what_affects_the_result(clip, tmp_path, registry, fake_ba
     run(SEPARATE_EXPORT.replace("model: two-stem}", "model: two-stem, params: {shifts: 2}}"), clip, tmp_path, registry)
     assert len(fake_backend.calls) == 2, "a changed parameter is a different result"
 
-    # Asking for fewer stems needs no new run: all of the model's stems are cached
     run(
         SEPARATE_EXPORT.replace("model: two-stem}", "model: two-stem, targets: [vocals]}").replace(
             "[split.vocals, split.other]", "[split.vocals]"
@@ -338,13 +322,10 @@ def test_run_json_reproduces_the_run(clip, tmp_path, registry, fake_backend):
     assert len(fake_backend.calls) == 1
 
 
-# Cancelling and failing ------------------------------------------------------------
-
-
 def test_cancel_mid_run_leaves_no_output_files(clip, tmp_path, registry, fake_backend):
     cancel = threading.Event()
     fake_backend.cancel_flag = cancel
-    fake_backend.cancel_after = 1  # set while the second model is running
+    fake_backend.cancel_after = 1
     text = """
 nodes:
   a: {op: separate, model: vocal-model}
@@ -383,7 +364,6 @@ nodes:
     assert not (tmp_path / "out").exists()
     assert events[-1] == {"type": "run_failed", "error": "the fake model failed", "run_id": events[0]["run_id"]}
 
-    # Existing outputs of an earlier run survive a failed one
     fake_backend.fail = False
     run(text, clip, tmp_path, registry)
     fake_backend.fail = True
@@ -398,9 +378,6 @@ def test_out_of_memory_adjustments_are_surfaced(clip, tmp_path, registry, fake_b
     assert record["warnings"] == [{"node": "split", "message": "GPU out of memory: batch_size lowered to 2"}]
     assert record["nodes"]["split"]["info"]["adjustments"] == fake_backend.adjustments
     assert any(event["type"] == "warning" for event in events)
-
-
-# Inputs ---------------------------------------------------------------------------
 
 
 def test_mono_and_other_sample_rates(tmp_path, registry, fake_backend):
@@ -430,9 +407,6 @@ def test_default_output_folder_sits_next_to_the_input(tmp_path, registry):
 def test_missing_input_file(tmp_path, registry):
     with pytest.raises(audio.AudioError, match="File not found"):
         runner.run_recipe(recipe.loads(SEPARATE_EXPORT), tmp_path / "nope.wav", registry=registry)
-
-
-# Found in review -------------------------------------------------------------------
 
 
 def test_a_default_is_skipped_where_it_does_not_fit_but_must_fit_somewhere(clip, tmp_path, registry, fake_backend):

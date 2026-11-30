@@ -12,8 +12,6 @@ import soundfile as sf
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
-# Model tests reuse the real registry so weights are downloaded once; everything
-# else runs against a throwaway home.
 REAL_HOME = os.environ.get("STEMLAB_HOME") or str(Path.home() / ".stemlab")
 os.environ["STEMLAB_HOME"] = tempfile.mkdtemp(prefix="stemlab_test_home_")
 
@@ -138,7 +136,6 @@ def fake_backend(monkeypatch):
 
     backend = FakeBackend()
     monkeypatch.setattr(base, "_instances", {name: backend for name in base.BACKENDS})
-    # Behave like a machine without a GPU, whatever the tests run on
     monkeypatch.setattr(
         device, "torch_state", lambda: {"version": None, "cuda": False, "mps": False, "device_name": None}
     )

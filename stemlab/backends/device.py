@@ -15,7 +15,6 @@ from stemlab import paths
 
 FLAVORS = ("cuda", "rocm", "mps", "cpu")
 
-# Where each flavor's torch wheels come from. None means the default index (PyPI).
 TORCH_INDEX = {
     "cuda": "https://download.pytorch.org/whl/cu126",
     "rocm": "https://download.pytorch.org/whl/rocm6.3",
@@ -23,22 +22,17 @@ TORCH_INDEX = {
     "cpu": "https://download.pytorch.org/whl/cpu",
 }
 
-# pytorch.org has no ROCm build for Windows. AMD publishes its own, compiled per
-# GPU target: `torch[device-<target>]` from this index installs torch together
-# with the HIP runtime and the libraries for that target.
 ROCM_WINDOWS_INDEX = "https://stable.repo.amd.com/rocm/whl-next/"
 
-# Adapter name on Windows (a regular expression on the driver's description) ->
-# the target AMD builds Windows wheels for. Only GPUs AMD lists for ROCm on Windows.
 ROCM_WINDOWS_TARGETS = (
-    (r"Radeon(\(TM\))? 80[46]0S", "gfx1151"),  # Ryzen AI Max (Strix Halo)
-    (r"Radeon(\(TM\))? 8[89]0M", "gfx1150"),  # Ryzen AI 300 (Strix Point)
-    (r"Radeon RX 7[67]00[SM]", "gfx1102"),  # Navi 33 mobile
-    (r"Radeon RX 76\d0", "gfx1102"),  # Navi 33: RX 7600, 7600 XT, 7650 GRE
-    (r"Radeon RX 7[78]\d0", "gfx1101"),  # Navi 32: RX 7700 XT, 7800 XT, 7800M
-    (r"Radeon RX 79\d0", "gfx1100"),  # Navi 31: RX 7900 series, 7900M
-    (r"Radeon RX 9070", "gfx1201"),  # Navi 48
-    (r"Radeon RX 9060", "gfx1200"),  # Navi 44
+    (r"Radeon(\(TM\))? 80[46]0S", "gfx1151"),
+    (r"Radeon(\(TM\))? 8[89]0M", "gfx1150"),
+    (r"Radeon RX 7[67]00[SM]", "gfx1102"),
+    (r"Radeon RX 76\d0", "gfx1102"),
+    (r"Radeon RX 7[78]\d0", "gfx1101"),
+    (r"Radeon RX 79\d0", "gfx1100"),
+    (r"Radeon RX 9070", "gfx1201"),
+    (r"Radeon RX 9060", "gfx1200"),
 )
 
 
@@ -84,8 +78,6 @@ def detect_gpu() -> tuple[str, str | None, int | None]:
         found = _windows_amd_gpu()
         if found:
             name, memory, target = found
-            # Without a target AMD builds Windows wheels for, torch stays on the CPU
-            # (onnxruntime still uses the GPU through DirectML)
             return ("rocm" if target else "cpu"), name, memory
 
     if sys.platform == "darwin" and platform.machine() == "arm64":
@@ -96,10 +88,6 @@ def detect_gpu() -> tuple[str, str | None, int | None]:
 
 @functools.lru_cache(maxsize=1)
 def _windows_display_adapters() -> list[dict]:
-    """
-    The display adapters Windows knows, from the registry's display class: name, PCI
-    id and dedicated memory. Needs no vendor tool, which AMD does not ship for ROCm.
-    """
     import winreg
 
     adapters = []
@@ -135,7 +123,6 @@ def _windows_display_adapters() -> list[dict]:
 
 
 def _windows_amd_gpu() -> tuple[str, int | None, str | None] | None:
-    """The AMD GPU on Windows as (name, VRAM in MiB, ROCm target); None without one."""
     amd = [a for a in _windows_display_adapters() if "ven_1002" in a["pci"]]
     if not amd:
         return None
@@ -194,7 +181,6 @@ def torch_state() -> dict:
     except ImportError:
         return state
     state["version"] = torch.__version__
-    # ROCm builds report themselves as CUDA; this is how to tell them apart
     state["hip"] = getattr(torch.version, "hip", None)
     try:
         state["cuda"] = bool(torch.cuda.is_available())

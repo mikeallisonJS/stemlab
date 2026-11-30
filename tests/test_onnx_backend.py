@@ -73,7 +73,6 @@ def test_every_overlap_covers_the_whole_track(overlap):
     audio = tone(seconds=1.3)
     out = model.separate(audio, 44100, {"overlap": overlap})["vocals"]
     assert out.shape == audio.shape
-    # Without overlap the chunk borders are not cross-faded, so be lenient there
     assert close(out, audio, atol=0.05 if overlap == 0 else 2e-3)
 
 

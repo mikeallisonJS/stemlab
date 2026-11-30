@@ -17,7 +17,6 @@ function size(bytes: number | undefined): string {
 const EMPTY = { id: "", backend: "msst", arch: "", config: "", weights: "", stems: "", license: "", notes: "" };
 const FLAVORS = ["cuda", "rocm", "mps", "cpu"];
 
-/** Desktop app only: its version and a manual update check (checks also run on their own). */
 function Updates({ shell }: { shell: StemlabShell }) {
   const [result, setResult] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,7 +40,6 @@ function Updates({ shell }: { shell: StemlabShell }) {
   );
 }
 
-/** The Doctor part of the view: override what was detected, then (re)install the libraries for it. */
 function Doctor({ system, onChanged }: { system: SystemInfo; onChanged: () => void }) {
   const [flavor, setFlavor] = useState(system.flavor_source === "override" ? system.flavor : "auto");
   const [target, setTarget] = useState(system.rocm_target ?? "");
@@ -51,7 +49,6 @@ function Doctor({ system, onChanged }: { system: SystemInfo; onChanged: () => vo
   const windows = system.os === "Windows";
   const changed = flavor !== (system.flavor_source === "override" ? system.flavor : "auto") || (target || "") !== (system.rocm_target ?? "");
   const installed = Boolean(system.torch.version);
-  // The installed torch has to match the chosen flavor: ROCm and CUDA builds both report "cuda"
   const matches = installed && (system.flavor === "cpu" || system.flavor === "mps" || system.torch.cuda);
 
   const apply = async () => {

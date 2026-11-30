@@ -9,6 +9,7 @@ Power-user stem separation workbench. Python engine + CLI (`stemlab/`), FastAPI 
 - `uv run stemlab run recipes/<name>.yaml <audio>` — run a recipe
 - `uv run stemlab serve` — API on :8787 for the UI
 - `uv run pytest` — tests; `uv run ruff check .` — lint
+- `uv run python scripts/check_comments.py` — the comment check; pytest and CI (`no-comments`) run it too
 - `cd app && pnpm i && pnpm dev` — UI against a running server
 - `cd app && pnpm build && pnpm desktop` — the Electron app; it starts the server itself (`app/src/main/`)
 - `cd app && pnpm dist` — the installer; the installed app makes its own Python env with uv on first start
@@ -21,4 +22,5 @@ Power-user stem separation workbench. Python engine + CLI (`stemlab/`), FastAPI 
 - MSST is a pinned submodule at `third_party/msst`; wrap, don't modify.
 - Every run writes `run.json` with resolved params and model sha256s. If a result can't be reproduced from `run.json`, that's a bug.
 - A PR that touches `stemlab/`, `app/src/`, `app/scripts/`, `app/electron-builder.cjs`, `app/package.json`, `recipes/`, `third_party/` or `pyproject.toml` adds a changelog fragment, `changelog.d/<issue>.<type>.md` or `+<slug>.<type>.md`; CI (`changelog-check`) fails without one (README: Releases). Releases are cut by merging the bot's `release/next` PR; never bump versions or push `v*` tags by hand.
+- No comments in `stemlab/`, `tests/` or `app/src/`. Only four kinds may stay: a license header, a tool directive that names its rule (`# noqa: F401`, `eslint-disable-next-line <rule>`), a docstring or `/** */` on a public API (public module-level or public-class member in Python, `export`ed in TS), and an `http(s)://` link to the outside constraint. `scripts/check_comments.py` enforces it. When code needs a comment to make sense, rename, extract, type or test it instead.
 - Plan and decisions: see the handoff doc (link in README).

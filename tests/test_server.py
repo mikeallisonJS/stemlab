@@ -50,9 +50,6 @@ def submit(client, clip, tmp_path, recipe=RECIPE, **extra):
     return response.json()[0]
 
 
-# System, schema, recipes -------------------------------------------------------------
-
-
 def test_system_reports_hardware_and_backends(client):
     info = client.get("/system").json()
     assert info["flavor"] in ("cuda", "rocm", "mps", "cpu") and info["version"]
@@ -117,9 +114,6 @@ def test_validate_resolves_parameters_or_explains(client):
     assert result == {"ok": False, "error": "node 'vox': Model 'absent' is not installed."}
 
 
-# Jobs --------------------------------------------------------------------------------
-
-
 def test_a_job_runs_and_reports_its_result(client, clip, tmp_path):
     created = submit(client, clip, tmp_path)
     assert created["status"] in ("queued", "running", "finished") and created["order"] == [
@@ -153,7 +147,6 @@ def test_events_are_replayed_and_followed_over_the_websocket(client, clip, tmp_p
     assert any(event["type"] == "node_progress" and event["node"] == "vox" for event in events)
     assert events[-1]["status"] == "finished"
 
-    # Connecting after the end still delivers the whole history
     with client.websocket_connect(f"ws://127.0.0.1:8787/jobs/{created['id']}/events") as socket:
         replay = []
         while True:
@@ -198,7 +191,6 @@ def test_a_failing_job_reports_the_error(client, clip, tmp_path, fake_backend):
 
 
 def test_cancelling_a_queued_job(client, clip, tmp_path, fake_backend):
-    # Jobs run one at a time: hold the first so the second stays queued
     import threading
 
     gate = threading.Event()
@@ -214,7 +206,6 @@ def test_cancelling_a_queued_job(client, clip, tmp_path, fake_backend):
     assert client.delete(f"/jobs/{second['id']}").status_code == 409, "an active job cannot be deleted"
     assert client.post(f"/jobs/{second['id']}/cancel").json()["status"] == "cancelled"
 
-    # Whoever follows the cancelled job is told that it is over
     with client.websocket_connect(f"ws://127.0.0.1:8787/jobs/{second['id']}/events") as socket:
         kinds = []
         while not kinds or kinds[-1] != "job_done":
@@ -248,9 +239,6 @@ def test_cancelling_a_running_job_leaves_no_outputs(client, clip, tmp_path, fake
     assert not (tmp_path / "out").exists()
 
 
-# Results -----------------------------------------------------------------------------
-
-
 def test_stems_can_be_played_and_drawn(client, clip, tmp_path):
     job = wait(client, submit(client, clip, tmp_path)["id"])
     for node, stem in [("mix", "mix"), ("vox", "vocals"), ("inst", "out"), ("check", "residual")]:
@@ -264,7 +252,6 @@ def test_stems_can_be_played_and_drawn(client, clip, tmp_path):
         image = client.get(f"/jobs/{job['id']}/spectrogram/{node}/{stem}?width=200&height=64")
         assert image.headers["content-type"] == "image/png" and image.content[:4] == b"\x89PNG"
 
-    # The residual of an exact split is silence
     assert client.get(f"/jobs/{job['id']}/peaks/check/residual").json()["rms_db"] == -120.0
     ranged = client.get(f"/jobs/{job['id']}/audio/vox/vocals", headers={"Range": "bytes=0-99"})
     assert ranged.status_code == 206 and len(ranged.content) == 100, "seeking needs range requests"
@@ -286,9 +273,6 @@ def test_a_finished_run_can_be_opened_again(client, clip, tmp_path):
     assert client.post("/runs/open", json={"path": str(tmp_path / "nothing")}).status_code == 404
     (tmp_path / "bad.json").write_text("{}")
     assert client.post("/runs/open", json={"path": str(tmp_path / "bad.json")}).status_code == 422
-
-
-# Models ------------------------------------------------------------------------------
 
 
 def test_models_are_listed_added_and_removed(client, tmp_path):
@@ -317,9 +301,6 @@ def test_models_are_listed_added_and_removed(client, tmp_path):
     assert client.post("/models/not-curated/fetch").status_code == 404
 
 
-# Picking files -----------------------------------------------------------------------
-
-
 def test_browsing_lists_folders_and_audio_files(client, tmp_path):
     library = tmp_path / "library"
     (library / "music").mkdir(parents=True)
@@ -342,7 +323,6 @@ def test_uploads_become_usable_inputs(client, clip, tmp_path):
     assert Path(uploaded["path"]).parent.parent.name == "uploads", "the name cannot escape the upload folder"
     assert wait(client, submit(client, uploaded["path"], tmp_path)["id"])["status"] == "finished"
 
-    # Without a chosen folder the stems of a dropped file go to the outputs folder, not into the upload
     response = client.post("/jobs", json={"recipe": RECIPE, "inputs": [uploaded["path"]]})
     job = wait(client, response.json()[0]["id"])
     outputs = Path(client.get("/system").json()["outputs_dir"])
@@ -353,9 +333,6 @@ def test_uploads_become_usable_inputs(client, clip, tmp_path):
     assert client.post("/uploads", params={"name": "fake.wav"}, content=b"not audio").status_code == 415
     assert client.post("/uploads", params={"name": "empty.wav"}, content=b"").status_code == 400
     assert client.get("/audio/info", params={"path": str(clip)}).json()["sample_rate"] == 44100
-
-
-# Safety ------------------------------------------------------------------------------
 
 
 def test_requests_for_other_hosts_are_refused(client):

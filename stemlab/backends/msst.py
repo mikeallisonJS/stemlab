@@ -29,13 +29,11 @@ from stemlab.backends.base import (
     check_cancel,
 )
 
-# Smallest values the out-of-memory fallback will go down to
 MIN_BATCH_SIZE = 1
 MIN_CHUNK_SIZE = 44100
 
 
 def _import_upstream():
-    """Make the submodule importable. Its packages are named `models` and `utils`."""
     if not (paths.MSST_DIR / "utils" / "settings.py").is_file():
         raise BackendError("The MSST submodule is missing. Run: git submodule update --init third_party/msst")
     root = str(paths.MSST_DIR)
@@ -50,7 +48,6 @@ def _import_upstream():
 
 
 def _state_dict(checkpoint: Any) -> dict:
-    """Checkpoints wrap their weights under different keys depending on who trained them."""
     for key in ("state", "state_dict", "model_state_dict"):
         if isinstance(checkpoint, dict) and key in checkpoint and isinstance(checkpoint[key], dict):
             checkpoint = checkpoint[key]
@@ -66,29 +63,15 @@ class MsstModel(Model):
         self.stems = stems
         self.sample_rate = sample_rate
         self._windowing = windowing
-        #: What the out-of-memory fallback changed during the last run
         self.adjustments: list[str] = []
-
-    # Parameters ----------------------------------------------------------------
 
     @property
     def demucs_mode(self) -> bool:
         return self.arch == "htdemucs"
 
-    # Inference -----------------------------------------------------------------
-
     def _demix(
         self, mix, chunk_size: int, overlap: int, batch_size: int, use_fp16: bool, on_chunk, cancel
     ) -> np.ndarray:
-        """
-        Overlap-add inference over the whole track.
-
-        Args:
-            mix: torch tensor of shape (channels, samples) on the CPU
-
-        Returns:
-            Array of shape (stems, channels, samples)
-        """
         import torch
         from torch import nn
 
@@ -102,12 +85,10 @@ class MsstModel(Model):
             fade_size = chunk_size // 10
             border = chunk_size - step
             if border == 0:
-                # overlap 1: chunks only touch, so fading their edges would mute the seams
                 fade_size = 0
                 windowing = torch.ones(chunk_size)
             else:
                 windowing = self._windowing(chunk_size, fade_size)
-            # Reflect padding keeps the first and last seconds out of the fades
             if length > 2 * border and border > 0:
                 mix = nn.functional.pad(mix, (border, border), mode="reflect")
             else:
@@ -139,15 +120,14 @@ class MsstModel(Model):
                         out = self.model(arr)
                     out = out.to("cpu", torch.float32)
                     if out.dim() == 3:
-                        # Single-target models return (batch, channels, samples)
                         out = out.unsqueeze(1)
 
                     if generic:
                         window = windowing.clone()
                         if fade_size and position - step == 0:
-                            window[:fade_size] = 1  # first chunk: no fade in
+                            window[:fade_size] = 1
                         elif fade_size and position >= total:
-                            window[-fade_size:] = 1  # last chunk: no fade out
+                            window[-fade_size:] = 1
                     for index, (start, seg_length) in enumerate(locations):
                         if generic:
                             result[..., start : start + seg_length] += (
@@ -170,7 +150,6 @@ class MsstModel(Model):
         return estimated
 
     def _demix_with_fallback(self, mix, settings: dict, on_chunk, cancel) -> np.ndarray:
-        """Run `_demix`, shrinking the batch and then the chunk when the GPU runs out of memory."""
         import torch
 
         while True:
@@ -225,7 +204,6 @@ class MsstModel(Model):
         shifts = max(1, int(params.get("shifts", 1)))
         tta = bool(params.get("tta", False))
 
-        # Every pass is one full run over the track; progress is spread across them
         passes: list[tuple[str, int]] = [("plain", shift) for shift in range(shifts)]
         if tta:
             passes += [("swap", shift) for shift in range(shifts)] + [("invert", shift) for shift in range(shifts)]
@@ -302,7 +280,6 @@ class MsstBackend(Backend):
         commit = "unknown"
         stamp = paths.MSST_DIR / "COMMIT"
         if stamp.is_file():
-            # The packaged app ships MSST without its .git; the build writes the commit here
             return {"msst": stamp.read_text(encoding="utf-8").strip() or commit, "torch": torch.__version__}
         try:
             commit = (
@@ -363,7 +340,6 @@ class MsstBackend(Backend):
         try:
             model, config = get_model_from_config(info.arch, str(manifest.config_path))
         except ImportError as e:
-            # A few architectures need libraries the bootstrap leaves out
             raise BackendError(
                 f"The '{info.arch}' architecture of '{info.id}' needs an extra Python package ({e}). "
                 f"Install it into this environment with: uv pip install {e.name or '<package>'}"
@@ -394,7 +370,6 @@ class MsstBackend(Backend):
         expected = list(info.config_stems or info.stems)
         if [stem.lower() for stem in produced] != [stem.lower() for stem in expected]:
             raise BackendError(f"MSST model '{info.id}' produces {produced}, but its manifest lists {expected}")
-        # Outputs go by the manifest's names: the config's can be capitalised or vague ("other")
         stems = list(info.stems)
         sample_rate = (
             int(getattr(config.audio, "sample_rate", info.sample_rate))

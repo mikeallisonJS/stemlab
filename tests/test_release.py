@@ -93,7 +93,7 @@ class TestWriteVersion:
         assert '__version__ = "1.0.0"' in (tree / "__init__.py").read_text(encoding="utf-8")
         package = json.loads((tree / "package.json").read_text(encoding="utf-8"))
         assert package["version"] == "1.0.0"
-        assert package["devDependencies"] == {"vite": "^7.0.0"}  # dependency versions untouched
+        assert package["devDependencies"] == {"vite": "^7.0.0"}
 
     def test_refuses_ambiguous_version_lines(self, tree):
         (tree / "pyproject.toml").write_text('version = "1"\nversion = "2"\n', encoding="utf-8")

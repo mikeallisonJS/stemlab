@@ -44,32 +44,20 @@ class Manifest(BaseModel):
     id: str
     name: str = ""
     backend: Literal["msst", "demucs", "onnx"]
-    #: Passed straight to the backend. For MSST it is the --model_type value.
     arch: str = ""
     config: str | None = None
-    #: One file, or the set of files that make up a Demucs bag
     weights: str | list[str]
-    #: SHA-256 of the weights file, or file name -> SHA-256 when there are several
     sha256: str | dict[str, str] | None = None
-    #: The model's native output order
     stems: list[str] = Field(min_length=1)
-    #: What the model's own config calls those outputs, when the manifest names them
-    #: differently (e.g. "Instrumental" -> instrumental, "other" -> instrumental)
     config_stems: list[str] | None = None
     sample_rate: int = 44100
-    #: Seed the knobs of nodes using this model
     defaults: dict[str, Any] = Field(default_factory=dict)
-    #: Where the files came from; informational, and used by `models fetch`
     source: str | list[str] | dict[str, str] | None = None
     license: str = ""
     notes: str = ""
-    #: Published SDR in dB per stem ("all" for a 4 stem average), and where it was measured.
-    #: Benchmarks differ (MUSDB18, MVSEP multisong, a publisher's own set): compare within one only
     scores: dict[str, float] = Field(default_factory=dict)
     benchmark: str = ""
-    #: MDX-Net models carry no config: dim_f, dim_t, n_fft, compensate
     onnx_params: dict[str, Any] | None = None
-    #: Allow loading checkpoints that need Python's pickle (it can run code)
     unsafe_pickle: bool = False
 
     @field_validator("id")
@@ -122,7 +110,6 @@ class Model:
         return [name for name in self.manifest.files if not self.path(name).is_file()]
 
     def _fingerprint(self) -> dict:
-        """Size and modification time of every file, to notice changes cheaply."""
         result = {}
         for name in self.manifest.files:
             stat = self.path(name).stat()
@@ -200,7 +187,6 @@ def load_curated() -> dict[str, dict]:
 def _download(
     url: str, target: Path, expected_sha256: str | None, progress: Callable[[int, int | None], None] | None
 ) -> str:
-    """Download to `target` through a .part file, verifying the checksum before it is kept."""
     partial = target.with_name(target.name + ".part")
     digest = hashlib.sha256()
     request = urllib.request.Request(url, headers={"User-Agent": "stemlab"})
@@ -357,8 +343,6 @@ class Registry:
         installed = {row["id"] for row in rows}
         curated = load_curated()
         for row in rows:
-            # Published scores belong to the curated list, which may know more than a
-            # manifest written when it was fetched
             entry = curated.get(row["id"])
             if entry:
                 row["curated"] = True

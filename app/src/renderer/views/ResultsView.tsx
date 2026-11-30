@@ -47,7 +47,6 @@ interface TrackRowProps {
   onSolo: () => void;
 }
 
-/** One stem: waveform (drawn from precomputed peaks), optional spectrogram, A/B buttons. */
 function TrackRow(props: TrackRowProps) {
   const { job, track, role, active, spectrogram, position, duration, onReady, onGone, onSeek, onAssign, onSolo } = props;
   const container = useRef<HTMLDivElement>(null);
@@ -72,7 +71,6 @@ function TrackRow(props: TrackRowProps) {
 
   useEffect(() => {
     if (!peaks || !container.current) return;
-    // Upper and lower half of the waveform come from the max and min envelopes
     const upper = peaks.peaks.map(([, high]) => Math.max(0, high));
     const lower = peaks.peaks.map(([low]) => Math.max(0, -low));
     const player = WaveSurfer.create({
@@ -97,8 +95,6 @@ function TrackRow(props: TrackRowProps) {
     };
   }, [peaks, job.id, track.key, track.node, track.stem]);
 
-  // Only the stem being played advances its own cursor. The others would show
-  // a stale one, so theirs is hidden and the shared playhead is drawn instead.
   useEffect(() => {
     playerRef.current?.setOptions(
       active
@@ -175,7 +171,6 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
   const state = useRef({ activeKey, playing, position, volume });
   state.current = { activeKey, playing, position, volume };
 
-  // Sensible defaults when a job is shown: A is the first stem, B the mix
   useEffect(() => {
     const keys = tracks.map((track) => track.key);
     setA((current) => (current && keys.includes(current) ? current : (keys.find((key) => key !== "mix/mix") ?? keys[0] ?? null)));
@@ -188,7 +183,6 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
     setSide("A");
   }, [job?.id]);
 
-  /** Move every stem to the same time, so switching between them never jumps. */
   const seekAll = useCallback((seconds: number) => {
     for (const player of players.current.values()) player.setTime(seconds);
     setPosition(seconds);
@@ -248,13 +242,11 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
     for (const player of players.current.values()) player.setVolume(volume);
   }, [volume]);
 
-  // Space plays and pauses, X flips between A and B
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.code === "Space") {
-        // A focused button already reacts to Space by itself
         if (target.tagName === "BUTTON") return;
         event.preventDefault();
         toggle();

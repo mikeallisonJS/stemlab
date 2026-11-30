@@ -56,7 +56,6 @@ const OP_LABEL: Record<string, string> = {
   export: "export",
 };
 
-/** One node of the graph: inputs on the left, output stems on the right. */
 function RecipeCard({ data, selected }: NodeProps<Node<CardData>>) {
   const rows = Math.max(data.inputs.length, data.outputs.length, 1);
   return (
@@ -115,7 +114,6 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
     api.recipes().then(setExamples).catch(() => setExamples([]));
   }, []);
 
-  // Lay the graph out when another recipe is loaded; new nodes get a free spot
   useEffect(() => {
     const names = Object.keys(recipe.nodes);
     if (layoutFor.current !== recipe.name) {
@@ -249,7 +247,6 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
 
   const addNode = (op: Op) => {
     const name = uniqueName(recipe, op === "postprocess" ? "post" : op);
-    // Right of the selected node (or of everything), moved down until it covers no other node
     const taken = Object.values(positions);
     const anchor = selected && positions[selected]
       ? positions[selected]
@@ -381,7 +378,6 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
   );
 }
 
-/** The knob panel of the selected node, generated from the schemas. */
 function NodePanel(props: {
   name: string;
   node: NodeData;
@@ -406,7 +402,6 @@ function NodePanel(props: {
     paramSchema = opParamSchema(node.op, schema);
   }
 
-  // Everything another node offers, as choices for this node's inputs
   const available = [MIX];
   for (const [other, otherNode] of Object.entries(recipe.nodes)) {
     if (other === name) continue;
@@ -524,14 +519,12 @@ function NodePanel(props: {
   );
 }
 
-/** Shown when no node is selected: settings of the recipe as a whole. */
 function RecipePanel({ recipe, setRecipe, schema, selectedMix }: {
   recipe: RecipeData;
   setRecipe: (recipe: RecipeData) => void;
   schema: Schema;
   selectedMix: boolean;
 }) {
-  // Defaults apply across backends, so offer every knob any backend has
   const merged: JsonSchema = { type: "object", properties: {} };
   const fields = merged.properties as Record<string, JsonSchema>;
   for (const [backendName, backend] of Object.entries(schema.backends)) {
@@ -540,8 +533,6 @@ function RecipePanel({ recipe, setRecipe, schema, selectedMix }: {
       if (!known) {
         fields[name] = { ...field, default: undefined, title: backendName };
       } else if (known.type !== field.type || known.minimum !== field.minimum || known.maximum !== field.maximum) {
-        // The same name means different things per backend (overlap: a chunk count for msst,
-        // a fraction for demucs and onnx). Take any number; each node uses it only if it fits.
         fields[name] = {
           type: "number",
           description: `Differs per backend. ${known.title}: ${known.description} / ${backendName}: ${field.description}. A node only takes the value if it fits its backend.`,
@@ -577,8 +568,6 @@ function YamlDialog({ recipe, onApply, onClose }: {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api.recipeYaml(recipe).then(setText).catch((e: Error) => setError(e.message));
-    // Only when the dialog opens: typing must not be overwritten
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <div className="modal-back" onClick={onClose}>

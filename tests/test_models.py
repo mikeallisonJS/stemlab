@@ -59,7 +59,6 @@ nodes:
     assert record["backends"]["demucs"]["demucs"]
     stems_add_up(tmp_path / "out", ["vocals", "drums", "bass", "other"], clip)
 
-    # Same recipe again: served from the cache
     again = runner.run_recipe(recipe.loads(text), clip, tmp_path / "again", registry=registry)
     assert again["nodes"]["split"]["cached"] is True
     assert again["nodes"]["split"]["cache_key"] == record["nodes"]["split"]["cache_key"]

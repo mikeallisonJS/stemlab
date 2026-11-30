@@ -33,7 +33,7 @@ class BackendError(Exception):
 class ParamSpec:
     """One inference knob: its type, default and limits."""
 
-    type: str  # "int", "float", "bool" or "enum"
+    type: str
     default: Any
     description: str
     minimum: float | None = None
@@ -68,7 +68,6 @@ class ParamSpec:
         return value
 
 
-# Knobs shared by every backend. Device and dtype are resolved by the runner.
 COMMON_PARAMS: dict[str, ParamSpec] = {
     "device": ParamSpec("enum", "auto", "Where to run the model", choices=("auto", "cuda", "mps", "cpu")),
     "dtype": ParamSpec(
@@ -81,9 +80,7 @@ COMMON_PARAMS: dict[str, ParamSpec] = {
 class Model(ABC):
     """A loaded model, ready to separate audio."""
 
-    #: Stems in the model's native output order
     stems: list[str]
-    #: Sample rate the model works at
     sample_rate: int
 
     @abstractmethod
@@ -107,7 +104,7 @@ class Model(ABC):
             Cancelled: if `cancel` was set
         """
 
-    def close(self) -> None:  # noqa: B027 - optional hook, not every model holds resources
+    def close(self) -> None:  # noqa: B027
         """Release the model's memory."""
 
 
@@ -115,7 +112,6 @@ class Backend(ABC):
     """Loads models of one family."""
 
     name: str
-    #: Parameter name -> spec, for every knob this backend honors
     supported_params: dict[str, ParamSpec]
 
     @abstractmethod
