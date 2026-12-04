@@ -100,7 +100,6 @@ def doctor(
     table.add_row("Data folder", info.home)
     console.print(table)
 
-    # ROCm builds of torch report the GPU as CUDA
     expected_gpu = info.flavor in ("cuda", "rocm")
     if not torch["version"] or (expected_gpu and not torch["cuda"]):
         console.print("\nThe model libraries are missing or do not match the GPU. Install them with:")
@@ -136,11 +135,7 @@ def bootstrap_command(
     console.print("[green]Done.[/green] Run [bold]stemlab doctor[/bold] to check the result.")
 
 
-# Running recipes ------------------------------------------------------------------
-
-
 def _load_recipe(path: Path):
-    """A recipe YAML, or the run.json of an earlier run (repeats it with its exact parameters)."""
     from stemlab import recipe as recipe_module
     from stemlab import runner
 
@@ -180,7 +175,6 @@ def run(
     registry = Registry()
     failures = 0
     for input_path in inputs:
-        # One input: --out is its folder. Several: each gets its own folder below --out.
         out_dir = out if out is not None and len(inputs) == 1 else None
         out_parent = out if out is not None and len(inputs) > 1 else None
 
@@ -207,7 +201,6 @@ def run(
                 failures += 1
             except Exception as e:
                 failures += 1
-                # Problems found before the run starts never reach the runner's own events
                 if "run_failed" not in reported:
                     emit({"type": "run_failed", "input": str(input_path), "error": str(e) or type(e).__name__})
             continue
@@ -335,7 +328,6 @@ def serve(
         console.print("UI not built. For development: cd app && pnpm i && pnpm dev")
     from stemlab.server.app import LOCAL_HOSTS
 
-    # Requests must be addressed to a name the server was asked to answer to
     if host in ("0.0.0.0", "::"):
         hosts = ["*"]
     else:
@@ -343,8 +335,6 @@ def serve(
         hosts = LOCAL_HOSTS + ([] if local else [host, f"[{host}]"])
     uvicorn.run(create_app(allowed_hosts=hosts), host=host, port=port, log_level="warning")
 
-
-# Models ---------------------------------------------------------------------------
 
 models_app = typer.Typer(help="Manage the model registry.", no_args_is_help=True)
 app.add_typer(models_app, name="models")
@@ -388,7 +378,6 @@ def models_list(as_json: bool = typer.Option(False, "--json")) -> None:
 
 
 def _scores(row: dict) -> str:
-    """'vocals 11.4 · instrumental 17.6'; the benchmark is in `models list --json`."""
     scores = row.get("scores") or {}
     return " · ".join(f"{stem} {value:.1f}" for stem, value in scores.items())
 
@@ -531,8 +520,6 @@ def models_verify(ids: list[str] = typer.Argument(None, metavar="[ID...]")) -> N
     if failed:
         raise typer.Exit(1)
 
-
-# Cache ----------------------------------------------------------------------------
 
 cache_app = typer.Typer(help="Inspect or clear cached intermediate stems.", no_args_is_help=True)
 app.add_typer(cache_app, name="cache")

@@ -14,7 +14,5 @@ import numpy as np
 class OpResult:
     """What a node produced."""
 
-    #: Output name -> float32 audio of shape (channels, samples)
     stems: dict[str, np.ndarray] = field(default_factory=dict)
-    #: Details for run.json: metrics, written files, warnings
     info: dict = field(default_factory=dict)

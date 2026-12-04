@@ -1,10 +1,3 @@
-// The Python environment the packaged app owns, created under the user data
-// folder on the first start: a pinned uv, a uv-managed CPython and the
-// stemlab wheel bundled with the app. The GPU-specific libraries come
-// later through `stemlab bootstrap`, from the loading screen.
-//
-// A development checkout needs none of this: main.ts uses the repository's
-// .venv there.
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -135,7 +128,6 @@ export async function managedPython(engineDir: string, dataDir: string, progress
   const python = path.join(venv, WINDOWS ? "Scripts\\python.exe" : "bin/python");
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    // Everything uv downloads stays in the app's data folder
     UV_PYTHON_INSTALL_DIR: path.join(dataDir, "cpython"),
     UV_CACHE_DIR: path.join(dataDir, "cache"),
     UV_NO_PROGRESS: "1",

@@ -17,13 +17,9 @@ from collections.abc import Callable
 
 from stemlab.backends import device
 
-# Verified with the bundled backends
 TORCH_VERSION = ">=2.6,<2.15"
 TORCH_SPEC = "torch" + TORCH_VERSION
 
-# What the backends import at inference time. MSST's own requirements.txt also
-# covers training (wandb, audiomentations, a GUI toolkit) and pins versions
-# that conflict with current torch, so the inference subset is listed here.
 BACKEND_PACKAGES = [
     "demucs==4.1.0",
     "einops",
@@ -34,7 +30,6 @@ BACKEND_PACKAGES = [
     "librosa",
     "tqdm",
     "huggingface-hub",
-    # Needed by some MSST architectures only: htdemucs, bandit
     "openunmix",
     "pytorch-lightning",
 ]
@@ -43,11 +38,8 @@ BACKEND_PACKAGES = [
 def onnxruntime_package(flavor: str) -> str:
     """onnxruntime's wheels are per provider and conflict; exactly one is installed."""
     if flavor == "cuda":
-        # Builds up to 1.23 use CUDA 12, whose libraries come with the torch build above.
-        # Later ones need CUDA 13 and would find no cuDNN.
         return "onnxruntime-gpu>=1.20,<1.24"
     if sys.platform == "win32":
-        # DirectML runs on any DirectX 12 GPU and includes the CPU provider
         return "onnxruntime-directml"
     return "onnxruntime"
 
@@ -92,7 +84,6 @@ def plan(flavor: str) -> list[list[str]]:
     if flavor not in device.FLAVORS:
         raise ValueError(f"unknown flavor '{flavor}' (use one of {', '.join(device.FLAVORS)})")
     base = installer()
-    # torchaudio must come from the same index to match the torch build
     torch_command = [*base, *reinstall_flags(), torch_requirement(flavor), "torchaudio"]
     index = device.torch_index(flavor)
     if index:

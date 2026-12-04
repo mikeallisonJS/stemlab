@@ -21,7 +21,6 @@ from stemlab.backends.base import Backend, BackendError, Model, ParamSpec, Progr
 
 HOP = 1024
 
-# Device name -> onnxruntime execution provider
 PROVIDERS = {
     "cuda": "CUDAExecutionProvider",
     "dml": "DmlExecutionProvider",
@@ -39,12 +38,11 @@ def _runtime():
 
 
 def _preload_cuda(ort) -> None:
-    """Let onnxruntime find the CUDA libraries that came with torch instead of a system install."""
     try:
         ort.preload_dlls()
     except Exception:
         try:
-            import torch  # noqa: F401 - importing it loads the CUDA libraries into the process
+            import torch  # noqa: F401
         except ImportError:
             pass
 
@@ -60,27 +58,24 @@ class OnnxModel(Model):
         self.n_fft = int(onnx_params["n_fft"])
         self.input_name = session.get_inputs()[0].name
         batch = session.get_inputs()[0].shape[0]
-        #: Models exported with a fixed batch of 1 cannot be batched
         self.fixed_batch = batch if isinstance(batch, int) else None
 
     def _spectrogram(self, chunk: np.ndarray) -> np.ndarray:
-        """(2, samples) -> (4, dim_f, frames): real and imaginary parts per channel."""
         planes = []
         for channel in chunk:
-            spectrum = dsp.stft(channel, self.n_fft, HOP).T  # (bins, frames)
+            spectrum = dsp.stft(channel, self.n_fft, HOP).T
             planes += [spectrum.real, spectrum.imag]
         spec = np.stack(planes, axis=0)[:, : self.dim_f, :].astype(np.float32)
-        spec[:, :3, :] = 0  # the lowest bins are never used by these models
+        spec[:, :3, :] = 0
         return spec
 
     def _waveform(self, spec: np.ndarray, length: int) -> np.ndarray:
-        """(4, dim_f, frames) -> (2, samples)"""
         bins = self.n_fft // 2 + 1
         padded = np.zeros((4, bins, spec.shape[-1]), dtype=np.float32)
         padded[:, : self.dim_f, :] = spec
         channels = []
         for index in range(2):
-            spectrum = (padded[2 * index] + 1j * padded[2 * index + 1]).T  # (frames, bins)
+            spectrum = (padded[2 * index] + 1j * padded[2 * index + 1]).T
             channels.append(dsp.istft(spectrum, length, self.n_fft, HOP))
         return np.stack(channels, axis=0)
 
@@ -89,7 +84,6 @@ class OnnxModel(Model):
             return self.session.run(None, {self.input_name: batch})[0]
 
         if denoise:
-            # Averaging with the prediction for the inverted input cancels the model's own noise
             return infer(specs) * 0.5 - infer(-specs) * 0.5
         return infer(specs)
 
@@ -207,7 +201,6 @@ class OnnxBackend(Backend):
         options = ort.SessionOptions()
         options.log_severity_level = 3
         if device == "dml":
-            # Required by the DirectML execution provider
             options.enable_mem_pattern = False
             options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         if device == "cuda":

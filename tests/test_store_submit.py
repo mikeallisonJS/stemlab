@@ -104,7 +104,6 @@ class TestResolveCredentials:
             store_submit.resolve_credentials(partial)
 
     def test_blank_counts_as_unset(self):
-        # An unset GitHub secret reaches the step as an empty string.
         assert store_submit.resolve_credentials(dict.fromkeys(ENV, "")) is None
 
 
@@ -122,7 +121,6 @@ class TestSubmit:
         assert store.packages == [package(NEW_URL)]
 
     def test_drops_the_space_the_store_puts_before_the_switch(self):
-        # What the API really returns: a leading space that was never typed.
         padded = {**package(), "installerParameters": " /S"}
         store = FakeStore(packages=[padded])
         run(store)

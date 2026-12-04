@@ -38,7 +38,6 @@ class DemucsModel(Model):
         from demucs.apply import apply_model
 
         mix = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32))
-        # The reference implementation always normalizes by the mono mix
         reference = mix.mean(0)
         mean, std = reference.mean(), reference.std()
         std = std if float(std) > 1e-8 else torch.tensor(1.0)
@@ -57,12 +56,9 @@ class DemucsModel(Model):
             models = max(1, int(info.get("models", 1)))
             passes = models * max(1, shifts)
             done = int(info.get("model_idx_in_bag", 0)) * max(1, shifts) + int(info.get("shift_idx", 0))
-            # segment_offset is where the segment that just finished started
             within = min(1.0, (float(info.get("segment_offset", 0)) + segment_length) / max(1, length))
             progress(min(1.0, (done + within) / passes))
 
-        # Demucs draws its time shifts from Python's global random generator.
-        # Seeding it makes a run repeatable from the parameters in run.json.
         random_state = random.getstate()
         random.seed(int(params.get("seed", 0)))
         try:
@@ -129,7 +125,7 @@ class DemucsBackend(Backend):
         name = info.config.rsplit(".", 1)[0]
         try:
             model = get_model(name=name, repo=registered.folder)
-        except BaseException as e:  # demucs reports loading problems with SystemExit
+        except BaseException as e:
             raise BackendError(f"Could not load Demucs model '{info.id}': {e}") from None
         model.eval()
         sources = list(model.sources)

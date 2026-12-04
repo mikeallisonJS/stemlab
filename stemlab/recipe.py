@@ -49,9 +49,6 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-# Inputs -------------------------------------------------------------------------
-
-
 class AudioInput(_Strict):
     audio: str = Field(MIX, description="What to process: `mix` or `node.stem`")
 
@@ -64,9 +61,6 @@ class SubtractInputs(_Strict):
 class AnalyzeInputs(_Strict):
     mix: str = Field(MIX, description="The signal the stems should add up to")
     stems: list[str] = Field(min_length=1, description="The stems to check against it")
-
-
-# Parameters ---------------------------------------------------------------------
 
 
 class SubtractParams(_Strict):
@@ -103,9 +97,6 @@ class ExportParams(_Strict):
         if not value.strip():
             raise ValueError("naming must not be empty")
         return value
-
-
-# Nodes --------------------------------------------------------------------------
 
 
 class SeparateNode(_Strict):
@@ -209,11 +200,10 @@ class Recipe(_Strict):
                     raise ValueError(f"node '{name}' reads its own output")
                 if source != MIX:
                     self._check_stem(name, reference)
-        self.order()  # rejects cycles
+        self.order()
         return self
 
     def _check_stem(self, reader: str, reference: str) -> None:
-        """Checks that need no registry: a stem must exist on the node producing it."""
         source, stem = split_reference(reference)
         producer = self.nodes[source]
         if producer.op == "export":

@@ -39,5 +39,4 @@ def separate_audio(ctx, name: str, plan, source: np.ndarray) -> tuple[dict[str, 
 
 def run(ctx, name: str, node, plan) -> OpResult:
     stems, info = separate_audio(ctx, name, plan, ctx.audio(node.inputs.audio))
-    # Every stem is kept (and cached), so changing `targets` later costs nothing
     return OpResult(stems=stems, info=info)

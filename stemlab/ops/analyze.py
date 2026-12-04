@@ -23,7 +23,6 @@ def run(ctx, name: str, node, plan) -> OpResult:
     metrics = {
         "mix_rms_db": round(mix_rms, 2),
         "residual_rms_db": round(residual_rms, 2),
-        # How far below the mix the lost signal sits; more negative is better
         "residual_vs_mix_db": round(residual_rms - mix_rms, 2),
         "residual_peak_db": round(dsp.peak_db(residual), 2),
         "stems": stems,

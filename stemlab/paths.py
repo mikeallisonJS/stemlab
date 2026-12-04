@@ -6,9 +6,6 @@ import os
 import sys
 from pathlib import Path
 
-# The repository, where the recipes, the MSST submodule and the built UI live.
-# The packaged app installs the engine as a wheel and ships those as resources:
-# it points STEMLAB_ROOT at a folder laid out the same way.
 REPO_ROOT = (
     Path(os.environ["STEMLAB_ROOT"])
     if os.environ.get("STEMLAB_ROOT")
@@ -28,16 +25,12 @@ def home() -> Path:
 
 
 def _adopt_legacy_home(root: Path) -> None:
-    """Stemlab was CaptainStems before its first release: take over `~/.captainstems`
-    (downloaded models, cache, outputs) by renaming it, once, instead of fetching everything again."""
     legacy = root.parent / ".captainstems"
     if not legacy.is_dir():
         return
     try:
         legacy.rename(root)
     except OSError as error:
-        # Another drive or no permission: start fresh, the old folder stays. Said once, since
-        # the new folder exists from here on and the rename is never tried again.
         print(
             f"stemlab: could not move {legacy} to {root} ({error}); starting with an empty "
             f"{root}. Move the models across yourself to keep them.",

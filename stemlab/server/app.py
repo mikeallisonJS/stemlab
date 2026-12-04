@@ -47,7 +47,6 @@ AUDIO_EXTENSIONS = {
     ".wav", ".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".aiff", ".aif", ".wma", ".mp4", ".mkv", ".mov", ".webm",
 }  # fmt: skip
 
-# What each op takes and gives, for drawing nodes. Parameters come from the JSON Schema.
 OPS = {
     "separate": {"inputs": [{"name": "audio", "many": False}], "outputs": "model", "model": True},
     "subtract": {"inputs": [{"name": "a", "many": False}, {"name": "b", "many": False}], "outputs": ["out"]},
@@ -107,10 +106,6 @@ def _parse_recipe(body: JobRequest | RecipeData | RecipeText):
 
 
 def _preview(path: str) -> Path:
-    """
-    A 16-bit FLAC copy of a cached stem for the browser: a quarter of the
-    size of the float WAV the engine keeps, and playable everywhere.
-    """
     source = Path(path)
     preview = source.with_suffix(".preview.flac")
     if not preview.is_file() or preview.stat().st_mtime < source.stat().st_mtime:
@@ -122,7 +117,6 @@ def _preview(path: str) -> Path:
 
 
 LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
-# Dropped files are kept this long, so their runs can be repeated for a while
 UPLOAD_DAYS = 7
 
 
@@ -165,7 +159,6 @@ def create_app(
         jobs.shutdown()
 
     app = FastAPI(title="Stemlab", version=__version__, lifespan=lifespan)
-    # Local only: refuse requests addressed to any other host name (DNS rebinding)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts or LOCAL_HOSTS)
     app.add_middleware(
         CORSMiddleware,
@@ -188,15 +181,12 @@ def create_app(
             raise HTTPException(404, f"{node}.{stem} is not available (yet)")
         return path
 
-    # System ---------------------------------------------------------------------
-
     @app.get("/system")
     def system() -> dict:
         info = device.system_info().to_dict()
         info["version"] = __version__
         info["cache_bytes"] = runner.Cache().size()
         info["outputs_dir"] = str(paths.outputs_dir())
-        # What `stemlab bootstrap` would run for the chosen flavor, for the Doctor screen
         try:
             info["bootstrap"] = {"commands": [" ".join(command) for command in bootstrap.plan(info["flavor"])]}
         except ValueError as e:
@@ -205,7 +195,6 @@ def create_app(
 
     @app.put("/system/config")
     def set_system_config(body: SystemConfig) -> dict:
-        """Override the torch flavor and, on Windows ROCm, the GPU target; null restores detection."""
         if body.torch_flavor is not None and body.torch_flavor not in device.FLAVORS:
             raise HTTPException(400, f"Unknown flavor '{body.torch_flavor}'. Use one of {', '.join(device.FLAVORS)}.")
         if body.rocm_target is not None and not body.rocm_target.startswith("gfx"):
@@ -215,7 +204,6 @@ def create_app(
 
     @app.get("/schema")
     def schema() -> dict:
-        """Everything the UI needs to build forms: the recipe schema, the ops and each backend's knobs."""
         backends = {}
         for name in base.BACKENDS:
             try:
@@ -229,11 +217,8 @@ def create_app(
             "export_formats": list(audio.EXPORT_FORMATS),
         }
 
-    # Recipes --------------------------------------------------------------------
-
     @app.get("/recipes")
     def list_recipes() -> list[dict]:
-        """The example recipes shipped with the application."""
         found = []
         for path in sorted(RECIPES_DIR.glob("*.yaml")):
             text = path.read_text(encoding="utf-8")
@@ -246,18 +231,15 @@ def create_app(
 
     @app.post("/recipes/parse")
     def parse_recipe(body: RecipeText) -> dict:
-        """YAML text -> recipe data, with defaults left out."""
         parsed = _parse_recipe(body)
         return {"recipe": parsed.model_dump(mode="json", exclude_defaults=True) | {"name": parsed.name}}
 
     @app.post("/recipes/yaml")
     def recipe_yaml(body: RecipeData) -> dict:
-        """Recipe data -> YAML text."""
         return {"yaml": _parse_recipe(body).to_yaml()}
 
     @app.post("/recipes/validate")
     def validate_recipe(body: RecipeData) -> dict:
-        """Check a recipe against the installed models and return every node's resolved parameters."""
         parsed = _parse_recipe(body)
         try:
             plans = runner.plan_recipe(parsed, Registry())
@@ -272,8 +254,6 @@ def create_app(
             },
         }
 
-    # Models ---------------------------------------------------------------------
-
     @app.get("/models")
     def list_models() -> dict:
         registry = Registry()
@@ -281,7 +261,6 @@ def create_app(
 
     @app.post("/models", status_code=201)
     def add_model(body: AddModelRequest) -> dict:
-        """Register a custom model from files on this machine."""
         try:
             manifest = Manifest.model_validate(body.manifest)
             model = Registry().add(manifest, {name: Path(path) for name, path in body.files.items()}, move=body.move)
@@ -293,7 +272,6 @@ def create_app(
 
     @app.post("/models/{model_id}/fetch")
     def fetch_model(model_id: str) -> dict:
-        """Download a curated model and verify it. Blocks until done."""
         if model_id not in load_curated():
             raise HTTPException(404, f"'{model_id}' is not a curated model")
         try:
@@ -309,11 +287,8 @@ def create_app(
             raise HTTPException(404, str(e)) from None
         return Response(status_code=204)
 
-    # Jobs -----------------------------------------------------------------------
-
     @app.post("/jobs", status_code=201)
     def create_jobs(body: JobRequest) -> list[dict]:
-        """Queue the recipe once per input file."""
         parsed = _parse_recipe(body)
         inputs = [Path(item).expanduser() for item in body.inputs]
         missing = [str(path) for path in inputs if not path.is_file()]
@@ -335,7 +310,6 @@ def create_app(
             elif chosen is not None:
                 out_parent = chosen
             elif uploads in path.parents:
-                # A dropped file lives in the app's data folder; "next to the input" would bury its stems there
                 out_parent = paths.outputs_dir()
             created.append(jobs.submit(parsed, path, out_dir, body.use_cache, out_parent).summary())
         return created
@@ -364,7 +338,6 @@ def create_app(
 
     @app.post("/runs/open", status_code=201)
     def open_run(body: OpenRunRequest) -> dict:
-        """Load a finished run from its run.json (or the folder containing it)."""
         path = Path(body.path).expanduser()
         if path.is_dir():
             path = path / "run.json"
@@ -397,17 +370,13 @@ def create_app(
         finally:
             job.unsubscribe(queue)
 
-    # Audio of a job's stems -----------------------------------------------------
-
     @app.get("/jobs/{job_id}/audio/{node}/{stem}")
     def stem_audio(job_id: str, node: str, stem: str) -> FileResponse:
-        """The stem as FLAC. `mix/mix` is the input file."""
         preview = _preview(stem_or_404(job_id, node, stem))
         return FileResponse(preview, media_type="audio/flac", filename=f"{node}.{stem}.flac")
 
     @app.get("/jobs/{job_id}/peaks/{node}/{stem}")
     def stem_peaks(job_id: str, node: str, stem: str, buckets: int = Query(2000, ge=10, le=20000)) -> dict:
-        """Min/max envelope for drawing the waveform without downloading the audio."""
         data, rate = sf.read(stem_or_404(job_id, node, stem), dtype="float32", always_2d=True)
         return {
             "peaks": dsp.peaks(data.T, buckets),
@@ -425,16 +394,12 @@ def create_app(
         width: int = Query(1200, ge=100, le=4000),
         height: int = Query(256, ge=64, le=1024),
     ) -> Response:
-        """Log-frequency spectrogram as a PNG image."""
         data, rate = sf.read(stem_or_404(job_id, node, stem), dtype="float32", always_2d=True)
         image = dsp.spectrogram_image(data.T, rate, width, height)
         return Response(dsp.png_bytes(image), media_type="image/png", headers={"Cache-Control": "max-age=3600"})
 
-    # Choosing input files -------------------------------------------------------
-
     @app.get("/fs")
     def browse(path: str | None = None) -> dict:
-        """List a folder on this machine, so a browser can pick input files by path."""
         if not path:
             roots = [str(Path.home())]
             if sys.platform == "win32":
@@ -464,10 +429,6 @@ def create_app(
 
     @app.post("/uploads", status_code=201)
     async def upload(request: Request, name: str = Query(..., min_length=1, max_length=255)) -> dict:
-        """
-        Store a dropped file so it can be used as an input. A browser cannot
-        tell the server where a dropped file lives, so it sends the bytes.
-        """
         safe = Path(name).name
         if Path(safe).suffix.lower() not in AUDIO_EXTENSIONS:
             raise HTTPException(415, f"'{safe}' is not an audio file")
@@ -499,7 +460,6 @@ def create_app(
         except Exception as e:
             raise HTTPException(415, f"'{target.name}' could not be read as audio: {e}") from None
 
-    # The built UI, when present. In development Vite serves it instead.
     if UI_DIST.is_dir():
         app.mount("/", StaticFiles(directory=UI_DIST, html=True), name="ui")
 

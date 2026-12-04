@@ -40,7 +40,6 @@ class Job:
         self.recipe = recipe
         self.input_path = input_path
         self.out_dir = out_dir
-        #: Without an explicit folder, the run creates one below this (next to the input when None)
         self.out_parent = out_parent
         self.use_cache = use_cache
         self.status = QUEUED
@@ -67,8 +66,6 @@ class Job:
         self.mix_file: str | None = None
         self._lock = threading.Lock()
         self._subscribers: list[tuple[asyncio.AbstractEventLoop, asyncio.Queue]] = []
-
-    # State ---------------------------------------------------------------------
 
     def apply(self, event: dict) -> None:
         """Update the job's state from a runner event and pass the event on."""
@@ -217,14 +214,12 @@ class JobManager:
         job.cancel.set()
         with self._condition:
             if job in self._queue:
-                # Never started: nothing else will report its end
                 self._queue.remove(job)
                 self._finish_cancelled(job)
         return True
 
     @staticmethod
     def _finish_cancelled(job: Job) -> None:
-        """End a job that was cancelled before it ran. Followers wait for `job_done`."""
         job.status = CANCELLED
         job.finished = time.time()
         job.publish({"type": "run_cancelled"})
@@ -263,7 +258,6 @@ class JobManager:
 
     def _run(self, job: Job) -> None:
         if job.cancel.is_set():
-            # Cancelled in the moment between leaving the queue and starting
             if not job.done:
                 self._finish_cancelled(job)
             return
@@ -276,7 +270,6 @@ class JobManager:
             job.apply(event)
 
         try:
-            # The registry is read fresh for every job, so newly added models are seen
             registry = self.registry_factory()
             job.record = runner.run_recipe(
                 job.recipe,
@@ -298,7 +291,6 @@ class JobManager:
             for node in job.nodes.values():
                 if node["status"] == "running":
                     node["status"] = "failed"
-            # Problems found before the run starts never reach the runner's own events
             if not any(event["type"] == "run_failed" for event in job.events):
                 job.publish({"type": "run_failed", "error": job.error})
         finally:

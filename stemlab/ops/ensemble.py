@@ -17,7 +17,7 @@ def combine(inputs: list[np.ndarray], method: str, weights: list[float] | None =
     max_spec  per time-frequency bin, the input with the largest magnitude
     min_spec  per time-frequency bin, the input with the smallest magnitude
     """
-    stacked = np.stack(inputs, axis=0)  # (inputs, channels, samples)
+    stacked = np.stack(inputs, axis=0)
     if method == "avg":
         if weights is None:
             return stacked.mean(axis=0).astype(np.float32)
@@ -31,7 +31,7 @@ def combine(inputs: list[np.ndarray], method: str, weights: list[float] | None =
     length = stacked.shape[-1]
     out = np.empty(stacked.shape[1:], dtype=np.float32)
     for channel in range(stacked.shape[1]):
-        spectra = np.stack([dsp.stft(signal[channel]) for signal in stacked], axis=0)  # (inputs, frames, bins)
+        spectra = np.stack([dsp.stft(signal[channel]) for signal in stacked], axis=0)
         magnitudes = np.abs(spectra)
         pick = magnitudes.argmax(axis=0) if method == "max_spec" else magnitudes.argmin(axis=0)
         chosen = np.take_along_axis(spectra, pick[np.newaxis], axis=0)[0]

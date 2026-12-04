@@ -11,9 +11,6 @@ import type {
   Validation,
 } from "./types";
 
-// Served by `stemlab serve` the API shares our origin; under Vite's dev
-// server (or with VITE_API set) it lives on its own port. The desktop app
-// starts the server itself and says where.
 const DEV_API = "http://127.0.0.1:8787";
 export const API: string =
   window.stemlab?.api ??
@@ -41,7 +38,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const body = await response.json();
       message = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
     } catch {
-      // keep the status text
     }
     throw new ApiError(response.status, message);
   }

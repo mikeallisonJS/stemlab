@@ -8,11 +8,10 @@ import zlib
 import numpy as np
 
 N_FFT = 2048
-HOP = 512  # 75% overlap: a Hann window sums to a constant, so the inverse is exact
+HOP = 512
 
 
 def _window(n_fft: int) -> np.ndarray:
-    # Periodic Hann
     return (0.5 - 0.5 * np.cos(2.0 * np.pi * np.arange(n_fft) / n_fft)).astype(np.float32)
 
 
@@ -84,7 +83,6 @@ def si_sdr(estimate: np.ndarray, reference: np.ndarray) -> float:
     noise_energy = float(np.dot(noise, noise))
     target_energy = float(np.dot(target, target))
     if target_energy <= 0:
-        # Nothing of the reference is in the estimate (it is silent or unrelated)
         return -SI_SDR_LIMIT
     if noise_energy <= 0:
         return SI_SDR_LIMIT
@@ -103,11 +101,7 @@ def peaks(audio: np.ndarray, buckets: int = 2000) -> list[list[float]]:
     return np.stack([low, high], axis=1).astype(np.float64).round(4).tolist()
 
 
-# Spectrogram images --------------------------------------------------------------
-
-
 def _colormap() -> np.ndarray:
-    """A 256 entry dark-to-bright colormap (black, purple, orange, pale yellow)."""
     stops = np.array(
         [
             [0, 0, 4],
@@ -136,28 +130,26 @@ def spectrogram_image(
         uint8 array of shape (height, width, 3); low frequencies at the bottom
     """
     mono = audio.mean(axis=0) if audio.ndim == 2 else audio
-    spectrum = np.abs(stft(mono))  # (frames, bins)
+    spectrum = np.abs(stft(mono))
     if spectrum.shape[0] == 0:
         return np.zeros((height, width, 3), dtype=np.uint8)
 
-    # Time: reduce frames to `width` columns by taking the maximum in each
     edges = np.linspace(0, spectrum.shape[0], width + 1).astype(int)
     starts = np.minimum(edges[:-1], spectrum.shape[0] - 1)
-    columns = np.maximum.reduceat(spectrum, starts, axis=0)  # (width, bins)
+    columns = np.maximum.reduceat(spectrum, starts, axis=0)
 
-    # Frequency: log spaced rows from 30 Hz to Nyquist
     nyquist = sample_rate / 2.0
     frequencies = np.geomspace(30.0, nyquist, height)
     bins = np.clip(frequencies / nyquist * (spectrum.shape[1] - 1), 0, spectrum.shape[1] - 1)
     lower = np.floor(bins).astype(int)
     upper = np.minimum(lower + 1, spectrum.shape[1] - 1)
     fraction = (bins - lower).astype(np.float32)
-    rows = columns[:, lower] * (1 - fraction) + columns[:, upper] * fraction  # (width, height)
+    rows = columns[:, lower] * (1 - fraction) + columns[:, upper] * fraction
 
-    reference = N_FFT / 4.0  # magnitude of a full-scale sine with a Hann window
+    reference = N_FFT / 4.0
     decibels = 20.0 * np.log10(np.maximum(rows / reference, 1e-10))
     scaled = np.clip((decibels - floor_db) / -floor_db, 0.0, 1.0)
-    image = _colormap()[(scaled * 255).astype(np.uint8)]  # (width, height, 3)
+    image = _colormap()[(scaled * 255).astype(np.uint8)]
     return np.ascontiguousarray(image.transpose(1, 0, 2)[::-1])
 
 

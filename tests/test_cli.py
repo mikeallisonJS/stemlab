@@ -56,7 +56,6 @@ def test_run_several_files_into_one_parent_folder(clip, tmp_path, registry):
     assert result.exit_code == 0, result.output
     assert sorted(path.name for path in out.iterdir()) == ["clip-5s [cli]", "other [cli]"]
 
-    # Two files with the same name from different folders stay apart
     (tmp_path / "elsewhere").mkdir()
     twin = write_tone(tmp_path / "elsewhere" / "other.wav", frequency=880)
     result = runner.invoke(app, ["run", str(write_recipe(tmp_path)), str(other), str(twin), "--out", str(out)])

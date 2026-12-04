@@ -1,5 +1,3 @@
-// Pure helpers for editing a recipe as a graph. Nothing here talks to the server.
-
 import type { JsonSchema, ModelInfo, NodeData, Op, OpInfo, RecipeData, Schema } from "./types";
 
 export const MIX = "mix";
@@ -20,7 +18,6 @@ export function makeRef(node: string, stem: string): string {
   return node === MIX ? MIX : `${node}.${stem}`;
 }
 
-/** ensemble and export take a plain list of inputs; every other op has named slots. */
 function isListOp(op: Op): boolean {
   return op === "ensemble" || op === "export";
 }
@@ -34,7 +31,6 @@ export function slotRefs(node: NodeData, slot: string): string[] {
   }
   const value = (inputs as Record<string, string | string[]> | undefined)?.[slot];
   if (value === undefined) {
-    // separate, postprocess and analyze read the mix unless told otherwise
     return slot === "audio" || slot === "mix" ? [MIX] : [];
   }
   return Array.isArray(value) ? value : value ? [value] : [];
@@ -45,7 +41,6 @@ export function withSlotRefs(node: NodeData, slot: string, refs: string[], many:
   if (isListOp(node.op)) {
     const current = node.inputs;
     if (current && !Array.isArray(current)) {
-      // A labelled export: keep the labels of what stays, name new entries after their stem
       const labelled: Record<string, string> = {};
       const used = new Set<string>();
       for (const [label, ref] of Object.entries(current as Record<string, string>)) {
@@ -121,7 +116,6 @@ function mapRefs(node: NodeData, change: (ref: string) => string | null): NodeDa
     if (Array.isArray(value)) result[key] = apply(value);
     else {
       const changed = change(value);
-      // A labelled export entry disappears; a named slot is left empty to be reconnected
       if (changed !== null) result[key] = changed;
       else if (!isListOp(node.op)) result[key] = "";
     }
@@ -196,8 +190,6 @@ export function autoLayout(recipe: RecipeData, ops: Schema["ops"]): Record<strin
   }
   return positions;
 }
-
-// JSON Schema -------------------------------------------------------------------
 
 /** Follow $ref and unwrap `anyOf [X, null]` as Pydantic writes optional fields. */
 export function resolveSchema(schema: JsonSchema | undefined, root: JsonSchema): JsonSchema {

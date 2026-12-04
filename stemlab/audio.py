@@ -83,7 +83,6 @@ def load(
     try:
         data, rate = sf.read(str(path), dtype="float32", always_2d=True)
     except Exception:
-        # Not a libsndfile format: let FFmpeg decode it to float WAV first
         with tempfile.TemporaryDirectory(prefix="stemlab_") as tmp:
             decoded = Path(tmp) / "decoded.wav"
             _ffmpeg(
@@ -179,7 +178,6 @@ def write(
             frames = np.clip(frames, -1.0, 1.0)
         sf.write(str(path), frames, sample_rate, subtype=subtype, format="WAV")
     elif fmt == "flac":
-        # FLAC has no float mode; 32 falls back to its largest integer depth
         subtype = "PCM_16" if bit_depth == 16 else "PCM_24"
         sf.write(str(path), np.clip(frames, -1.0, 1.0), sample_rate, subtype=subtype, format="FLAC")
     else:

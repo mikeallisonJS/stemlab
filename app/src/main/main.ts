@@ -1,14 +1,3 @@
-// The desktop shell: starts the API server as a child process, waits until it
-// answers, then shows the UI. The renderer is the same React app that runs in
-// a browser; the server is `python -m stemlab serve` on a free port.
-//
-// Where the Python environment comes from, in order:
-//   STEMLAB_API     an already running server; nothing is spawned
-//   STEMLAB_PYTHON  a python interpreter with stemlab installed
-//   packaged app         its own environment under the user data folder,
-//                        created on the first start (python.ts)
-//   <repo>/.venv         the development environment made by `uv sync`
-//   uv                   `uv run stemlab serve` in the repository
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -36,8 +25,6 @@ let main: BrowserWindow | null = null;
 const log: string[] = [];
 let pendingAction: ((name: ShellState["actions"][number]) => void) | null = null;
 
-// Logging and the loading screen ----------------------------------------------
-
 function logLine(line: string): void {
   for (const part of line.replace(/\r\n?/g, "\n").split("\n")) {
     if (!part) continue;
@@ -56,8 +43,6 @@ function status(message: string): void {
   setState({ phase: "starting", message, actions: [] });
 }
 
-// The window icon. Windows and macOS take the packaged app's icon for the
-// taskbar and dock anyway; this is for Linux and for running from a checkout.
 const WINDOW_ICON = (() => {
   const file = path.join(app.getAppPath(), "assets", "icon.png");
   return fs.existsSync(file) ? file : undefined;
@@ -85,11 +70,9 @@ function showLoading(): BrowserWindow {
   return win;
 }
 
-/** Show a problem on the loading screen and wait for the user to pick an action. */
 function ask(message: string, actions: ShellState["actions"], phase: ShellState["phase"] = "error") {
   return new Promise<ShellState["actions"][number]>((resolve) => {
     setState({ phase, message, actions });
-    // Smoke-test aid: answer every question with this action, when it is offered
     const scripted = process.env.STEMLAB_DEBUG_ANSWER as ShellState["actions"][number] | undefined;
     if (scripted && actions.includes(scripted)) return resolve(scripted);
     pendingAction = resolve;
@@ -103,14 +86,10 @@ ipcMain.on("action", (_event, name: ShellState["actions"][number]) => {
   else resolve?.(name);
 });
 
-// The Python environment ------------------------------------------------------
-
-/** Managed environment: the packaged app, or STEMLAB_MANAGED=1 to try it from a checkout. */
 function managed(): boolean {
   return app.isPackaged || Boolean(process.env.STEMLAB_MANAGED);
 }
 
-/** The engine resources: the wheel, recipes, MSST and the built UI (see scripts/prepare-engine.mjs). */
 function engineDir(): string {
   return process.env.STEMLAB_ENGINE ?? path.join(process.resourcesPath, "engine");
 }
@@ -200,8 +179,6 @@ function servesHtml(url: string): Promise<boolean> {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The server ------------------------------------------------------------------
-
 function pipe(child: ChildProcess): void {
   child.stdout?.setEncoding("utf8");
   child.stderr?.setEncoding("utf8");
@@ -210,7 +187,6 @@ function pipe(child: ChildProcess): void {
 }
 
 function pythonEnv(python: Python): NodeJS.ProcessEnv {
-  // Unbuffered, UTF-8 output so the log streams, and no colour codes in it
   return {
     ...process.env,
     PYTHONUNBUFFERED: "1",
@@ -236,7 +212,6 @@ async function startServer(python: Python, port?: number): Promise<string> {
   let exited: string | null = null;
   child.on("exit", (code, signal) => {
     exited = `The server stopped (${signal ?? `exit code ${code}`}).`;
-    // Only a server that dies on its own is an error, not one stopServer() ended (on quit, or to restart it)
     if (server === child && main && !main.isDestroyed()) {
       dialog.showErrorBox("Stemlab", `${exited}\n\n${log.slice(-15).join("\n")}`);
       app.quit();
@@ -262,7 +237,6 @@ async function startServer(python: Python, port?: number): Promise<string> {
 function stopServer(): void {
   if (!server || server.exitCode !== null || server.signalCode !== null) return;
   if (process.platform === "win32") {
-    // Kill the tree: with `uv run` the interpreter is a grandchild
     spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"], { windowsHide: true });
   } else {
     server.kill("SIGTERM");
@@ -270,7 +244,6 @@ function stopServer(): void {
   server = null;
 }
 
-/** `stemlab bootstrap`: torch for the detected GPU, the model libraries, onnxruntime. */
 function runBootstrap(python: Python): Promise<number> {
   return new Promise((resolve) => {
     logLine(`$ ${python.describe} bootstrap`);
@@ -289,14 +262,10 @@ function runBootstrap(python: Python): Promise<number> {
   });
 }
 
-// The UI ----------------------------------------------------------------------
-
 async function uiUrl(api: string, python: Python | null): Promise<string> {
   const override = process.env.ELECTRON_RENDERER_URL;
   if (override) return override;
-  // Development: Vite's dev server with hot reload, when it is running
   if (!app.isPackaged && (await reachable(DEV_UI))) return DEV_UI;
-  // Otherwise the server hosts app/dist, when it existed at its start
   if (!(await servesHtml(api + "/"))) {
     const built = fs.existsSync(path.join(python?.root ?? REPO_ROOT, "app", "dist", "index.html"));
     throw new Error(
@@ -336,7 +305,6 @@ function showMain(url: string, api: string): BrowserWindow {
     loading = null;
     const screenshot = process.env.STEMLAB_DEBUG_SCREENSHOT;
     if (screenshot) {
-      // Smoke-test aid: save a picture of the window once the UI has rendered, then quit
       setTimeout(() => {
         void win.webContents
           .capturePage()
@@ -352,13 +320,6 @@ function showMain(url: string, api: string): BrowserWindow {
   void win.loadURL(url);
   return win;
 }
-
-// Updates ---------------------------------------------------------------------
-//
-// electron-updater against the feed named in resources/app-update.yml
-// (electron-builder.cjs). Checked after the window opens and every few hours;
-// downloads happen in the background and the user is asked before a restart.
-// In a development checkout there is no feed and nothing is checked.
 
 export interface UpdateStatus {
   state: "disabled" | "checking" | "none" | "available" | "downloaded" | "error";
@@ -414,15 +375,6 @@ function setupUpdates(): void {
 
 ipcMain.handle("update:check", () => checkForUpdates());
 
-// UI state --------------------------------------------------------------------
-//
-// What the renderer would otherwise keep in localStorage (the open recipe).
-// Web storage belongs to the page's origin, and the origin includes the
-// server's port, which is new on every launch, so it would start empty each
-// time. Instead: a JSON file in the user data folder, read once, written a
-// moment after the last change and on quit. A failed write leaves the state
-// unsaved, so the next change or the quit tries again.
-
 const STORAGE_WRITE_DELAY = 500;
 let storage: Map<string, string> | null = null;
 let storageTimer: NodeJS.Timeout | null = null;
@@ -450,7 +402,6 @@ function flushStorage(): void {
   if (storageTimer) clearTimeout(storageTimer);
   storageTimer = null;
   if (!storageUnsaved || !storage) return;
-  // Write a sibling and rename it over the file, so a crash mid-write keeps the old state
   const file = storageFile();
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -472,8 +423,6 @@ ipcMain.on("storage:set", (_event, key: string, value: string) => {
   if (storageTimer) clearTimeout(storageTimer);
   storageTimer = setTimeout(flushStorage, STORAGE_WRITE_DELAY);
 });
-
-// Startup ---------------------------------------------------------------------
 
 async function start(): Promise<void> {
   loading = showLoading();
@@ -504,7 +453,6 @@ async function start(): Promise<void> {
       }
     }
 
-    // First run: the GPU-specific libraries are installed on demand
     let system = await fetchJson(`${apiUrl}/system`).catch(() => null);
     while (system && !system.torch?.version) {
       const gpu = system.gpu ? `${system.gpu} (${system.flavor})` : "no GPU (cpu)";
@@ -521,7 +469,6 @@ async function start(): Promise<void> {
         if (next !== "bootstrap") break;
         continue;
       }
-      // The server imports torch at startup: restart it to pick the libraries up
       status("Restarting the server…");
       stopServer();
       apiUrl = null;
@@ -549,12 +496,6 @@ async function start(): Promise<void> {
   setupUpdates();
 }
 
-/**
- * From the Models view, after the flavor was changed there (or to install the
- * libraries after "Continue anyway"): run bootstrap with the loading screen
- * showing its output, then restart the server on the same port and reload the
- * UI. The server has to restart because it imports torch once, at startup.
- */
 async function rebootstrap(): Promise<void> {
   if (busy || !python || !apiUrl || !main) return;
   busy = true;
@@ -596,7 +537,6 @@ async function rebootstrap(): Promise<void> {
 ipcMain.on("bootstrap", () => void rebootstrap());
 
 if (process.env.STEMLAB_DATA) {
-  // Testing aid: a user data folder other than the real one
   app.setPath("userData", process.env.STEMLAB_DATA);
 }
 

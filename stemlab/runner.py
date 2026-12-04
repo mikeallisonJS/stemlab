@@ -39,7 +39,6 @@ from stemlab.recipe import (
 )
 from stemlab.registry import Registry
 
-# Bump when a change makes previously cached stems wrong
 CACHE_VERSION = 1
 
 OPS = {
@@ -67,9 +66,6 @@ def replace(source: Path, target: Path, attempts: int = 25) -> None:
             if attempt == attempts - 1:
                 raise
             time.sleep(0.2)
-
-
-# Cache ----------------------------------------------------------------------------
 
 
 class Cache:
@@ -101,7 +97,6 @@ class Cache:
         staging.mkdir(parents=True, exist_ok=True)
         try:
             for stem, data in stems.items():
-                # 32-bit float keeps the stems exact, including samples beyond full scale
                 sf.write(
                     str(staging / f"{export.safe_name(stem)}.wav"),
                     np.ascontiguousarray(data.T),
@@ -133,9 +128,6 @@ class Cache:
         return freed
 
 
-# Planning -------------------------------------------------------------------------
-
-
 @dataclass
 class NodePlan:
     """A node with everything resolved that is needed to run and to cache it."""
@@ -143,16 +135,12 @@ class NodePlan:
     name: str
     op: str
     node: Any
-    #: Fully resolved parameters; what lands in run.json
     params: dict = field(default_factory=dict)
     model_id: str | None = None
     model_sha256: str | None = None
     backend: str | None = None
-    #: postprocess: which of the model's stems becomes `out`
     keep: str | None = None
-    #: Outputs other nodes may read
     outputs: list[str] = field(default_factory=list)
-    #: Anything else the result depends on, such as the content of a reference file
     key_extra: dict = field(default_factory=dict)
     key: str = ""
 
@@ -186,7 +174,6 @@ def resolve_params(
     except (RuntimeError, ValueError) as e:
         raise RecipeError(f"node '{node_name}': {e}") from None
 
-    # Knobs this backend does not have are skipped: the layers also serve other backends
     layers = [
         ("device defaults", backend.device_defaults(resolved_device, device.vram_mb())),
         ("the model's config", backend.model_defaults(registered)),
@@ -287,7 +274,6 @@ def plan_recipe(recipe: Recipe, registry: Registry) -> dict[str, NodePlan]:
                 )
         plans[name] = plan
 
-    # A default may be skipped by backends it does not fit, but it has to fit at least one node
     for name, use in default_use.items():
         if use["errors"] and not use["applied"]:
             raise RecipeError(f"defaults.{name} fits no node: " + "; ".join(use["errors"]))
@@ -320,9 +306,6 @@ def assign_keys(plans: dict[str, NodePlan], mix_key: str) -> None:
                 "extra": plan.key_extra,
             }
         )
-
-
-# Running --------------------------------------------------------------------------
 
 
 class RunContext:
@@ -391,7 +374,6 @@ class RunContext:
 
         def report(fraction: float) -> None:
             fraction = max(0.0, min(1.0, float(fraction)))
-            # At most one event per percent
             if fraction - last[0] >= 0.01 or fraction >= 1.0 > last[0]:
                 last[0] = fraction
                 self.emit({"type": "node_progress", "node": name, "fraction": round(fraction, 4)})
@@ -487,7 +469,6 @@ def run_recipe(
 
     mix, sample_rate = audio.load(input_path)
     source_channels = mix.shape[0]
-    # Models work on stereo; a mono file is duplicated so that subtract stays sample-exact
     mix = audio.to_channels(mix, 2)
     input_sha256 = audio.file_sha256(input_path)
     mix_key = _digest({"v": CACHE_VERSION, "file": input_sha256, "sample_rate": sample_rate, "channels": 2})
@@ -498,7 +479,6 @@ def run_recipe(
             resolved = candidate if candidate.is_absolute() else input_path.parent / candidate
             if not resolved.is_file():
                 raise RecipeError(f"node '{plan.name}': reference file not found: {resolved}")
-            # The score depends on what is in the file, not on what it is called
             plan.key_extra = {"reference_sha256": audio.file_sha256(resolved)}
     assign_keys(plans, mix_key)
 
@@ -550,7 +530,6 @@ def run_recipe(
     )
 
     try:
-        # The mix is cached like any stem so the UI can play and analyze it
         if not cache.has(mix_key):
             cache.store(mix_key, {MIX: mix}, sample_rate, {"op": MIX, "source": str(input_path)})
         record["mix"] = {"cache_key": mix_key, "file": str(cache.stem_path(mix_key, MIX))}
@@ -616,7 +595,6 @@ def run_recipe(
         base.check_cancel(cancel)
         ctx.close_model()
 
-        # Everything succeeded: move the exported files into place
         out_dir.mkdir(parents=True, exist_ok=True)
         if staging.is_dir():
             for item in staging.iterdir():
@@ -655,7 +633,6 @@ def run_recipe(
     finally:
         ctx.close_model()
         shutil.rmtree(staging, ignore_errors=True)
-        # Do not leave an empty output folder behind after a failed first run
         try:
             if out_dir.is_dir() and not any(out_dir.iterdir()):
                 out_dir.rmdir()

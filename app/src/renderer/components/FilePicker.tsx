@@ -5,7 +5,6 @@ import type { FsListing } from "../types";
 
 interface Props {
   title: string;
-  /** "files" picks audio files (several), "folder" picks the folder being shown */
   mode: "files" | "folder";
   start?: string;
   onPick: (paths: string[]) => void;
@@ -39,7 +38,6 @@ export function FilePicker({ title, mode, start, onPick, onClose }: Props) {
       .browse(start)
       .then(setListing)
       .catch(() => open());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggle = (path: string) => {

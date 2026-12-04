@@ -155,7 +155,6 @@ def curated(tmp_path, monkeypatch):
 
 
 def test_manifest_can_name_stems_differently_from_the_config():
-    # A model's config may call its outputs "Instrumental" or "other"; recipes use the manifest's names
     manifest = Manifest(
         id="deux",
         backend="msst",
@@ -206,7 +205,6 @@ def test_catalog_lists_installed_and_fetchable(home, curated, fake_backend):
 
 
 def test_catalog_adds_published_scores_to_installed_models(home, curated, fake_backend):
-    # A manifest written at fetch time may predate the scores; the catalog fills them in
     curated["scores"] = {"vocals": 11.2}
     curated["benchmark"] = "a test set"
     Registry().fetch("curated-model")
@@ -240,9 +238,6 @@ def test_shipped_curated_catalog_is_well_formed():
             assert all(0 < value < 60 for value in manifest.scores.values()), model_id
     scored = [model_id for model_id, entry in entries.items() if entry.get("scores")]
     assert {"mel-band-roformer-deux", "scnet-xl-ihf", "htdemucs"} <= set(scored)
-
-
-# CLI ------------------------------------------------------------------------------
 
 
 def test_cli_models_add_list_verify_remove(home, tmp_path):

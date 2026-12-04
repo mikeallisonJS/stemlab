@@ -7,8 +7,6 @@ from stemlab import audio, dsp
 from stemlab.ops.ensemble import combine
 from stemlab.ops.export import safe_name
 
-# Audio I/O ------------------------------------------------------------------------
-
 
 def test_load_returns_channels_first_float32(clip):
     data, rate = audio.load(clip)
@@ -21,7 +19,6 @@ def test_load_converts_rate_and_channels(tmp_path):
     data, rate = audio.load(mono, sample_rate=44100, channels=2)
     assert rate == 44100 and data.shape == (2, 44100)
     assert np.array_equal(data[0], data[1])
-    # A 440 Hz tone keeps its level through resampling
     assert np.sqrt(np.mean(data[0, 1000:-1000] ** 2)) == pytest.approx(0.5 / np.sqrt(2), abs=0.005)
 
 
@@ -95,9 +92,6 @@ def test_safe_names():
     assert safe_name("...") == "stem"
 
 
-# DSP ------------------------------------------------------------------------------
-
-
 def test_stft_round_trip_is_exact():
     rng = np.random.default_rng(0)
     for length in (100, 2048, 44100, 50001):
@@ -114,7 +108,6 @@ def test_levels_and_si_sdr():
     assert dsp.peak_db(sine * 0.5) == pytest.approx(-6.02, abs=0.01)
     assert dsp.rms_db(np.zeros(10)) == -120.0
 
-    # A perfect match would be infinite; the score is capped so it stays valid JSON
     assert dsp.si_sdr(sine, sine) == 120.0
     assert dsp.si_sdr(sine * 0.25, sine) == pytest.approx(120.0, abs=0.01), "scale does not matter"
     noisy = sine + 0.1 * np.random.default_rng(1).standard_normal(len(sine)).astype(np.float32)
@@ -141,7 +134,7 @@ def test_spectrogram_shows_a_tone_at_its_frequency():
     tone = (0.5 * np.sin(2 * np.pi * 1000 * t)).astype(np.float32)
     image = dsp.spectrogram_image(np.stack([tone, tone]), 44100, width=300, height=128)
     assert image.shape == (128, 300, 3) and image.dtype == np.uint8
-    brightness = image.astype(int).sum(axis=2).mean(axis=1)  # per row, top is high frequency
+    brightness = image.astype(int).sum(axis=2).mean(axis=1)
     row = int(np.argmax(brightness))
     frequency = np.geomspace(30.0, 22050.0, 128)[::-1][row]
     assert frequency == pytest.approx(1000, rel=0.1)

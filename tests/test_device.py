@@ -90,7 +90,6 @@ def test_bootstrap_plan_picks_one_torch_index_and_one_onnxruntime(monkeypatch):
 
     monkeypatch.setattr(bootstrap.sys, "platform", "win32")
     assert bootstrap.plan("cpu")[-1][-1] == "onnxruntime-directml"
-    # torch is never bundled with the other packages, so its index applies to it alone
     assert not any("torch" in arg and arg.startswith("torch") for arg in cuda[1])
     with pytest.raises(ValueError):
         bootstrap.plan("vulkan")
@@ -121,7 +120,6 @@ def test_windows_amd_gpu_is_rocm_when_amd_builds_wheels_for_it(monkeypatch, home
     assert device.rocm_target() == "gfx1151"
     assert device.torch_index("rocm") == device.ROCM_WINDOWS_INDEX
 
-    # Other AMD GPUs keep torch on the CPU, but are still named
     _windows_with(monkeypatch, UNKNOWN_AMD)
     assert device.detect_gpu() == ("cpu", "AMD Radeon(TM) Vega 8 Graphics", 2048)
     assert device.rocm_target() is None
@@ -170,15 +168,12 @@ def test_bootstrap_plan_for_rocm_on_windows_uses_amd_wheels(monkeypatch, home):
     with pytest.raises(ValueError, match="set-rocm-target"):
         bootstrap.plan("rocm")
 
-    # Linux keeps the pytorch.org build
     monkeypatch.setattr(bootstrap.sys, "platform", "linux")
     monkeypatch.setattr(device.sys, "platform", "linux")
     assert bootstrap.plan("rocm")[0][-2:] == ["--index-url", device.TORCH_INDEX["rocm"]]
 
 
 def test_packaged_app_overrides(monkeypatch, tmp_path, home):
-    # The packaged app installs the engine as a wheel and ships recipes, MSST and
-    # the UI in a folder it names in STEMLAB_ROOT; bootstrap uses its uv
     import importlib
 
     from stemlab import paths

@@ -2,13 +2,10 @@ import { resolveSchema } from "../recipe";
 import type { JsonSchema } from "../types";
 
 interface Props {
-  /** An object schema; one field is rendered per property */
   schema: JsonSchema;
-  /** The document the schema's $refs point into */
   root?: JsonSchema;
   value: Record<string, unknown>;
   onChange: (value: Record<string, unknown>) => void;
-  /** What an unset field resolves to, shown as the placeholder */
   resolved?: Record<string, unknown>;
 }
 
@@ -73,7 +70,6 @@ export function SchemaForm({ schema, root, value, onChange, resolved }: Props) {
               }} />
           );
         } else if (field.type === "array") {
-          // Lists of numbers (ensemble weights) are typed comma separated
           control = (
             <input id={id} type="text" defaultValue={display(current)} placeholder={hint || "comma separated"}
               key={display(current)}
