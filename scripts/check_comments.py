@@ -56,6 +56,8 @@ REGEX_AFTER_WORD = {
     "instanceof",
 }
 CONTROL_KEYWORDS = {"if", "while", "for", "with"}
+BLOCK_AFTER_WORD = {"else", "do", "try", "finally"}
+BLOCK_AFTER_PUNCT = {")", ";", "{", "}"}
 CONTAINER_KEYWORDS = {"class", "interface", "type", "enum"}
 EXPORT_MODIFIERS = {"default", "abstract", "declare"}
 DECLARATION_MODIFIERS = {"async", "abstract", "declare"}
@@ -146,6 +148,8 @@ def js_violations(source: str) -> list[tuple[int, str]]:
     exporting = False
     container = False
     name = None
+    angles = 0
+    previous = ""
     for index, (kind, text, line) in enumerate(tokens):
         if kind == "comment":
             if index in header or _js_kept(text, tokens, index, stack, exported):
@@ -153,8 +157,12 @@ def js_violations(source: str) -> list[tuple[int, str]]:
             found.append((line, text.splitlines()[0]))
             continue
         if not stack:
-            if kind == "word" and text == "export":
-                exporting, container, name = True, False, None
+            if container and text == "<":
+                angles += 1
+            elif container and text == ">" and angles and previous != "=":
+                angles -= 1
+            elif kind == "word" and text == "export":
+                exporting, container, name, angles = True, False, None, 0
             elif kind == "word" and text in CONTAINER_KEYWORDS and not container:
                 container = True
             elif kind == "word" and container and name is None:
@@ -162,13 +170,16 @@ def js_violations(source: str) -> list[tuple[int, str]]:
             elif exporting and kind == "word" and text not in EXPORT_MODIFIERS and not container:
                 exporting = False
             elif text == ";":
-                exporting, container, name = False, False, None
-        if text == "{":
+                exporting, container, name, angles = False, False, None, 0
+        if text == "{" and not stack and angles:
+            stack.append(False)
+        elif text == "{":
             stack.append(not stack and container and (exporting or name in exported))
             if len(stack) == 1:
-                exporting, container, name = False, False, None
+                exporting, container, name, angles = False, False, None, 0
         elif text == "}" and stack:
             stack.pop()
+        previous = text
     return found
 
 
@@ -241,7 +252,8 @@ def _js_kept(text: str, tokens: list[tuple[str, str, int]], index: int, stack: l
 
 def _js_tokens(source: str) -> list[tuple[str, str, int]]:
     tokens: list[tuple[str, str, int]] = []
-    braces: list[bool] = []
+    braces: list[str] = []
+    block_closes: set[int] = set()
     parens: list[str | None] = []
     control_closes: set[int] = set()
     i = 0
@@ -272,14 +284,14 @@ def _js_tokens(source: str) -> list[tuple[str, str, int]]:
         elif char in "'\"":
             end = _string_end(source, i)
             i = emit("string", i, end) if end else emit("punct", i, i + 1)
-        elif char == "`" or (char == "}" and braces and braces[-1]):
+        elif char == "`" or (char == "}" and braces and braces[-1] == "template"):
             if char == "}":
                 braces.pop()
             end, opened = _template_end(source, i + 1)
             if opened:
-                braces.append(True)
+                braces.append("template")
             i = emit("template", i, end)
-        elif char == "/" and _regex_allowed(tokens, source, i, parens, control_closes):
+        elif char == "/" and _regex_allowed(tokens, source, i, parens, control_closes | block_closes):
             end = _regex_end(source, i)
             i = emit("regex", i, end) if end else emit("punct", i, i + 1)
         elif char.isalnum() or char in "_$":
@@ -289,9 +301,9 @@ def _js_tokens(source: str) -> list[tuple[str, str, int]]:
             i = emit("word", i, end)
         else:
             if char == "{":
-                braces.append(False)
-            elif char == "}" and braces:
-                braces.pop()
+                braces.append("block" if _opens_block(tokens) else "expression")
+            elif char == "}" and braces and braces.pop() == "block":
+                block_closes.add(len(tokens))
             elif char == "(":
                 previous = _previous_code(tokens)
                 keyword = previous[1] if previous and previous[0] == "word" else None
@@ -335,13 +347,26 @@ def _previous_code(tokens: list[tuple[str, str, int]], skip: int = 0) -> tuple[s
     return None if index is None else tokens[index]
 
 
+def _opens_block(tokens: list[tuple[str, str, int]]) -> bool:
+    previous = _previous_code(tokens)
+    if previous is None:
+        return True
+    kind, text, _line = previous
+    if kind == "word":
+        return text in BLOCK_AFTER_WORD
+    if text == ">":
+        before = _previous_code(tokens, 1)
+        return before is not None and before[1] == "="
+    return text in BLOCK_AFTER_PUNCT
+
+
 def _is_member(tokens: list[tuple[str, str, int]]) -> bool:
     before = _previous_code(tokens, 1)
     return before is not None and before[1] == "."
 
 
 def _regex_allowed(
-    tokens: list[tuple[str, str, int]], source: str, i: int, parens: list[str | None], control_closes: set[int]
+    tokens: list[tuple[str, str, int]], source: str, i: int, parens: list[str | None], statement_ends: set[int]
 ) -> bool:
     previous = _previous_code(tokens)
     if previous is None:
@@ -350,8 +375,8 @@ def _regex_allowed(
     if kind == "punct" and text == "<":
         following = source[i + 1 : i + 2]
         return not (following.isalpha() or following == ">")
-    if kind == "punct" and text == ")":
-        return _previous_code_index(tokens) in control_closes
+    if kind == "punct" and text in ")}":
+        return _previous_code_index(tokens) in statement_ends
     if kind == "punct":
         return text in REGEX_AFTER_PUNCT
     if kind != "word" or text not in REGEX_AFTER_WORD or _is_member(tokens):

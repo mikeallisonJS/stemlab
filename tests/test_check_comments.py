@@ -111,6 +111,14 @@ JS_KEEP = {
         "interface Props {\n  /** Label */\n  label: string;\n}\nexport type { Props };\n"
     ),
     "regex after a control condition": "if (ready) /[/*]/.test(value);\n",
+    "regex after a block": "if (ready) {}\n/[/*]/.test(value);\n",
+    "regex after a bare block": "{\n}\n/[/*]/.test(value);\n",
+    "doc on a member of a generic exported interface": (
+        "export interface Box<T extends { id: string }> {\n  /** Value. */\n  value: T;\n}\n"
+    ),
+    "doc on a member of a generic with an arrow constraint": (
+        "export interface Box<F extends (a: { id: string }) => void> {\n  /** Run. */\n  run: F;\n}\n"
+    ),
     "regex after for-of": "for (const x of /a/.exec(s) ?? []) use(x);\n",
 }
 
@@ -138,6 +146,8 @@ JS_KILL = {
     "comment after a regex": ("const re = /a\\/b/; // slash\n", [1]),
     "doc on a helper beside an export list": ("/** Help. */\nfunction help() {}\nexport { run };\n", [1]),
     "comment after division by a call": ("const x = count() / 2; // half\n", [1]),
+    "comment after division of an object expression": ("const x = ({ a: 1 }).a + {} / 2; // odd\n", [1]),
+    "doc inside a generic constraint": ("export interface Box<T extends {\n  /** Id */\n  id: string;\n}> {}\n", [2]),
     "comment after division by a variable named of": ("const of = 6;\nconst x = of / 2; // note\n", [2]),
     "comment after division by a member named return": ("const x = a.return / 2; // note\n", [1]),
 }
