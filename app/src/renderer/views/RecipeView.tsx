@@ -3,10 +3,10 @@ import {
   Controls,
   type Connection,
   type Edge,
-  type EdgeChange,
+  type EdgeChangeset,
   Handle,
   type Node,
-  type NodeChange,
+  type NodeChangeset,
   type NodeProps,
   Position,
   ReactFlow,
@@ -189,7 +189,7 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
 
   const updateNode = (name: string, node: NodeData) => setRecipe({ ...recipe, nodes: { ...recipe.nodes, [name]: node } });
 
-  const onNodesChange = (changes: NodeChange<Node<CardData>>[]) => {
+  const onNodesChange = (changes: NodeChangeset<Node<CardData>>) => {
     let next = recipe;
     for (const change of changes) {
       if (change.type === "position" && change.position) {
@@ -216,7 +216,7 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
     return { ...current, nodes: { ...current.nodes, [edge.target]: withSlotRefs(node, slot.name, remaining, slot.many) } };
   };
 
-  const onEdgesChange = (changes: EdgeChange[]) => {
+  const onEdgesChange = (changes: EdgeChangeset) => {
     let next = recipe;
     const picked = new Set(selectedEdges);
     for (const change of changes) {
@@ -348,7 +348,7 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
         <div className="graph">
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange} onConnect={onConnect} fitView minZoom={0.2} deleteKeyCode={["Delete", "Backspace"]}
-            colorMode="dark" proOptions={{ hideAttribution: true }}>
+            forceColorMode="dark" proOptions={{ hideAttribution: true }}>
             <Background gap={24} />
             <Controls showInteractive={false} />
           </ReactFlow>
