@@ -23,7 +23,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
-    "@xyflow/react": "^12.12.1",
+    "@xyflow/react": "13.0.3",
     "electron": "^44.9.1",
     "electron-builder": "^26.18.1",
     "electron-updater": "^6.8.12",
