@@ -33,6 +33,6 @@
     "typescript": "^7.0.2",
     "vite": "^7.3.8",
     "vitest": "^5.1.2",
-    "wavesurfer.js": "^7.12.0"
+    "wavesurfer.js": "8.1.1"
   }
 }
