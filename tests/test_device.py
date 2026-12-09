@@ -83,6 +83,7 @@ def test_bootstrap_plan_picks_one_torch_index_and_one_onnxruntime(monkeypatch):
     assert cuda[0][-2:] == ["--index-url", device.TORCH_INDEX["cuda"]]
     assert cuda[-1][-1].startswith("onnxruntime-gpu") and "<1.24" in cuda[-1][-1], "must match torch's CUDA 12"
 
+    monkeypatch.setattr(bootstrap.shutil, "which", lambda name: None)
     monkeypatch.setattr(bootstrap.sys, "platform", "darwin")
     mps = bootstrap.plan("mps")
     assert "--index-url" not in mps[0]
@@ -151,6 +152,7 @@ def test_rocm_target_can_be_overridden(monkeypatch, home):
 
 
 def test_bootstrap_plan_for_rocm_on_windows_uses_amd_wheels(monkeypatch, home):
+    monkeypatch.setattr(bootstrap.shutil, "which", lambda name: None)
     monkeypatch.setattr(bootstrap.sys, "platform", "win32")
     monkeypatch.setattr(device.sys, "platform", "win32")
     monkeypatch.setattr(device, "rocm_target", lambda: "gfx1151")
