@@ -59,8 +59,8 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(vite@7.3.8(@types/node@26.6.11)(jiti@2.7.0))
       wavesurfer.js:
-        specifier: ^7.12.0
-        version: 7.12.12
+        specifier: 8.1.1
+        version: 8.1.1
 
 packages:
 
@@ -1998,8 +1998,8 @@ packages:
       jsdom:
         optional: true
 
-  wavesurfer.js@7.12.12:
-    resolution: {integrity: sha512-fyKNuREQTliCl4b9w7pUzpFXQIkX5tcdYu1o6vBdH+NlUXvTxshvfbG2hj8OxDevzQNZlDTHzZGyAT3FhuutWw==}
+  wavesurfer.js@8.1.1:
+    resolution: {integrity: sha512-Bcs4PqL9FKO6UfKBYW2VdDA0uK14TIYMZ2qEouyGKJNRQq4f0Xk9gMHZVyvCTRFtm0lDa16s54C21sAHmZTk+g==}
 
   webcrypto-core@1.9.2:
     resolution: {integrity: sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q==}
@@ -3977,7 +3977,7 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  wavesurfer.js@7.12.12: {}
+  wavesurfer.js@8.1.1: {}
 
   webcrypto-core@1.9.2:
     dependencies:
