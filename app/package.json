@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
@@ -33,6 +33,6 @@
     "typescript": "^7.0.2",
     "vite": "^7.3.8",
     "vitest": "^5.1.2",
-    "wavesurfer.js": "8.1.1"
+    "wavesurfer.js": "8.1.2"
   }
 }
