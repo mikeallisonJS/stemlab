@@ -20,10 +20,10 @@
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
-    "@xyflow/react": "13.0.3",
+    "@xyflow/react": "13.1.0",
     "electron": "^44.12.2",
     "electron-builder": "^26.18.1",
     "electron-updater": "^6.8.12",
