@@ -17,4 +17,4 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Fail on comments the No comments rule does not keep
-        run: uv run --no-project --python 3.12 python scripts/check_comments.py
+        run: uv run --no-project --python 3.15 python scripts/check_comments.py

@@ -30,13 +30,13 @@ jobs:
       - name: Compute next version from fragments
         id: version
         run: |
-          version=$(uv run --no-project --python 3.12 --with towncrier python scripts/release.py next-version)
+          version=$(uv run --no-project --python 3.15 --with towncrier python scripts/release.py next-version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ -z "$version" ]; then echo "no pending fragments - nothing to release"; fi
 
       - name: Render changelog and bump version
         if: steps.version.outputs.version != ''
-        run: uv run --no-project --python 3.12 --with towncrier python scripts/release.py prepare
+        run: uv run --no-project --python 3.15 --with towncrier python scripts/release.py prepare
 
       - name: Create or update the release PR
         if: steps.version.outputs.version != ''
