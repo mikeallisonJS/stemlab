@@ -17,7 +17,7 @@ from collections.abc import Callable
 
 from stemlab.backends import device
 
-TORCH_VERSION = ">=2.6,<2.15"
+TORCH_VERSION = ">=2.6,<2.17"
 TORCH_SPEC = "torch" + TORCH_VERSION
 
 BACKEND_PACKAGES = [

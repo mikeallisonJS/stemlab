@@ -158,7 +158,7 @@ def test_bootstrap_plan_for_rocm_on_windows_uses_amd_wheels(monkeypatch, home):
     monkeypatch.setattr(device, "rocm_target", lambda: "gfx1151")
     commands = bootstrap.plan("rocm")
     assert commands[0][-4:] == [
-        "torch[device-gfx1151]>=2.6,<2.15",
+        "torch[device-gfx1151]>=2.6,<2.17",
         "torchaudio",
         "--index-url",
         device.ROCM_WINDOWS_INDEX,
