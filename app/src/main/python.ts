@@ -5,7 +5,7 @@ import https from "node:https";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-export const UV_VERSION = "0.13.4";
+export const UV_VERSION = "0.14.0";
 export const PYTHON_VERSION = "3.12";
 
 export interface Python {
