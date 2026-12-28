@@ -75,7 +75,7 @@ class SpleeterModel(BaseModel):
         if self.is_apple_silicon:
             # Metal GPU acceleration is optional
             try:
-                self.env.pip(["install", "tensorflow-metal==0.8.0"], log, cancel_event)
+                self.env.pip(["install", "tensorflow-metal==1.2.0"], log, cancel_event)
             except Exception as e:
                 if log is not None:
                     log(f"Warning: Could not install tensorflow-metal, continuing with CPU: {e}")
