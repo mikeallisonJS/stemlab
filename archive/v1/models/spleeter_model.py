@@ -14,8 +14,8 @@ class SpleeterModel(BaseModel):
     """
 
     BACKEND = "spleeter"
-    # TensorFlow 2.12 has no builds for Python 3.12+
-    PYTHON_VERSIONS = ((3, 10), (3, 11), (3, 9))
+    # TensorFlow 2.12 has no builds for Python 3.12+, httpx 0.29 none before 3.10
+    PYTHON_VERSIONS = ((3, 10), (3, 11))
     INSTALL_SIZE = "about 1.5 GB"
 
     # Available Spleeter models
@@ -36,7 +36,7 @@ class SpleeterModel(BaseModel):
 
     # Spleeter's own dependencies, minus TensorFlow which is platform specific
     REQUIREMENTS = [
-        "httpx[http2]>=0.23.0,<0.24.0",
+        "httpx[http2]>=0.29.0,<0.30.0",
         "typer>=0.3.2,<0.4.0",
         "pandas>=1.3.0,<2.0.0",
         "norbert>=0.2.1,<0.3.0",
