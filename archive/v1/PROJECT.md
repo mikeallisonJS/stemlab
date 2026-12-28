@@ -82,8 +82,8 @@ CaptainStems/
 ├── run.py                   # Launcher with dependency checks (same as captain.py without arguments)
 ├── start.bat                # Windows launcher
 ├── start.sh                 # macOS/Linux launcher
-├── setup_compatible_env.sh  # Creates a Python 3.10 environment (macOS/Linux)
-├── start_compatible.sh      # Launches with the Python 3.10 environment
+├── setup_compatible_env.sh  # Creates a Python 3.15 environment (macOS/Linux)
+├── start_compatible.sh      # Launches with the Python 3.15 environment
 ├── install_*.py             # Shortcuts for captain.py --install-model
 ├── requirements.txt         # Dependencies of the application itself
 ├── requirements-dev.txt     # Dependencies for running the tests
@@ -128,7 +128,7 @@ CaptainStems/
 3. Start the application:
 
    - **Windows**: `start.bat`
-   - **macOS/Linux**: `./start.sh`, or `./setup_compatible_env.sh` followed by `./start_compatible.sh` to use a dedicated Python 3.10 environment
+   - **macOS/Linux**: `./start.sh`, or `./setup_compatible_env.sh` followed by `./start_compatible.sh` to use a dedicated Python 3.15 environment
 
 4. Alternatively, for a manual installation:
    ```

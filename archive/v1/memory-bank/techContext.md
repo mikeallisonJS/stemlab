@@ -42,7 +42,7 @@ The application itself does not import PyTorch, TensorFlow, librosa or matplotli
 ### Environment Setup Scripts
 
 - `start.bat` / `start.sh`: Create the application's virtual environment and launch
-- `setup_compatible_env.sh`: Creates a Python 3.10 environment when the default Python is newer
+- `setup_compatible_env.sh`: Creates a Python 3.15 environment when the default Python is newer
 - `start_compatible.sh`: Launches the application with that environment
 - `captain.py`: `--setup`, `--check`, `--install-model`, `--uninstall-model`, `--separate`
 

@@ -35,7 +35,8 @@ It creates a virtual environment on first use, installs the dependencies and sta
 ```
 
 This does the same using `python3.10` if available, otherwise `python3`. If your default Python is newer
-than 3.10, create a dedicated Python 3.10 environment instead:
+than 3.10, you can create a dedicated Python 3.15 environment instead (models still need Python 3.10,
+3.11 or uv):
 
 ```bash
 ./setup_compatible_env.sh
