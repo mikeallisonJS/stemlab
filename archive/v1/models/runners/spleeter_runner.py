@@ -10,12 +10,25 @@ Progress is reported on stdout as "PROGRESS <percent>" / "STATUS <text>".
 import argparse
 import os
 import sys
+from functools import partial
+from types import SimpleNamespace
 
 
 def report(percent, status=None):
     if status:
         print(f"STATUS {status}", flush=True)
     print(f"PROGRESS {percent}", flush=True)
+
+
+def follow_download_redirects():
+    import httpx
+    from spleeter.model.provider import github
+
+    github.httpx = SimpleNamespace(
+        get=partial(httpx.get, follow_redirects=True),
+        Client=partial(httpx.Client, follow_redirects=True),
+        Response=httpx.Response,
+    )
 
 
 def main():
@@ -35,6 +48,8 @@ def main():
     import numpy as np
     import soundfile as sf
     from spleeter.separator import Separator
+
+    follow_download_redirects()
 
     waveform, sample_rate = sf.read(args.input, dtype="float32", always_2d=True)
     if waveform.shape[1] == 1:
