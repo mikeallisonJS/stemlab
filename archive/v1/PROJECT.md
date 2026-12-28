@@ -30,7 +30,7 @@ This application provides an easy-to-use interface for audio source separation, 
 | Python Version | Compatibility      | Notes                                                |
 | -------------- | ------------------ | ---------------------------------------------------- |
 | 3.10.x         | ✅ **Recommended** | Every model can be installed                         |
-| 3.9.x          | ⚠️ Limited         | Spleeter and D3Net only                              |
+| 3.9.x          | ⚠️ Limited         | Spleeter only                                        |
 | 3.11.x         | ⚠️ Limited         | Everything except D3Net                              |
 | 3.12.x         | ⚠️ Limited         | Demucs and Band-Split RoFormer only                  |
 | 3.13.x         | ⚠️ Limited         | Models need a second Python installation or uv       |

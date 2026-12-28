@@ -18,7 +18,7 @@ class D3NetModel(BaseModel):
 
     BACKEND = "d3net"
     # NNabla publishes wheels up to Python 3.10
-    PYTHON_VERSIONS = ((3, 10), (3, 9))
+    PYTHON_VERSIONS = ((3, 10),)
     INSTALL_SIZE = "about 700 MB"
 
     # Available D3Net models
@@ -33,14 +33,22 @@ class D3NetModel(BaseModel):
         "fast": ["vocals", "drums", "bass", "other"],
     }
 
-    # NNabla's own pins; the ONNX packages are the newest that work with them
+    # NNabla's own pins, plus what onnx needs besides NumPy and protobuf
     REQUIREMENTS = [
         "nnabla==1.39.0",
         "numpy~=1.26.0",
         "protobuf~=3.20",
-        "onnx==1.16.2",
+        "typing_extensions>=4.7.1",
+        "ml_dtypes>=0.5.0",
         "soundfile",
         "pyyaml",
+    ]
+
+    # onnx asks for a newer protobuf than NNabla allows, but its exporter runs on
+    # NNabla's. nnabla-converter's own dependencies would pull in TensorFlow.
+    NO_DEPS_REQUIREMENTS = [
+        "onnx==1.21.0",
+        "nnabla-converter==1.39.0",
     ]
 
     RUNNER = RUNNERS_DIR / "d3net_runner.py"
@@ -68,8 +76,7 @@ class D3NetModel(BaseModel):
         # The DirectML build runs on any DirectX 12 GPU and includes the CPU provider
         runtime = "onnxruntime-directml==1.18.1" if sys.platform == "win32" else "onnxruntime==1.18.1"
         self.env.pip(["install"] + self.REQUIREMENTS + [runtime], log, cancel_event)
-        # Only its ONNX exporter is used; its own dependencies would pull in TensorFlow
-        self.env.pip(["install", "--no-deps", "nnabla-converter==1.39.0"], log, cancel_event)
+        self.env.pip(["install", "--no-deps"] + self.NO_DEPS_REQUIREMENTS, log, cancel_event)
         self.env.run_python(
             [str(self.RUNNER), "--data", str(self.weights_dir), "--setup"],
             log, cancel_event, action="download and convert the D3Net networks",
