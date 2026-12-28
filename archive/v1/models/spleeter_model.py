@@ -67,7 +67,7 @@ class SpleeterModel(BaseModel):
             # Spleeter pins tensorflow-io-gcs-filesystem 0.32.0, which was never
             # published for Windows; 0.31.0 is the last release that was
             return ["tensorflow==2.12.1", "tensorflow-io-gcs-filesystem==0.31.0"]
-        return ["tensorflow==2.12.1", "tensorflow-io-gcs-filesystem==0.32.0"]
+        return ["tensorflow==2.12.1", "tensorflow-io-gcs-filesystem==0.37.1"]
 
     def _install(self, log: LogCallback, cancel_event: Optional[threading.Event]) -> None:
         """Install spleeter and its dependencies."""
