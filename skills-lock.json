@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "catch-up": {
+      "commit": "b4260d887cf22bd26617cdf86847138577d46414",
+      "computedHash": "d5e7b97f1280345739aa97b840cdbbaa0c49386b3b1ad0e0975f584bbcdb68c2",
+      "skillPath": "skills/catch-up/SKILL.md",
+      "source": "t3dotgg/tstack",
+      "sourceType": "github"
+    },
+    "leaving-pr-comments": {
+      "commit": "b4260d887cf22bd26617cdf86847138577d46414",
+      "computedHash": "9f449a959f0ec725163fe81aba820eb31ef7fd1959e6bbdfe3a176719367b0f5",
+      "skillPath": "skills/leaving-pr-comments/SKILL.md",
+      "source": "t3dotgg/tstack",
+      "sourceType": "github"
+    },
+    "modernize": {
+      "commit": "b4260d887cf22bd26617cdf86847138577d46414",
+      "computedHash": "0dfcef28bf1f2455748351c498ca3b67fc75e9cdf59524430c909c3965fdcd33",
+      "skillPath": "skills/modernize/SKILL.md",
+      "source": "t3dotgg/tstack",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

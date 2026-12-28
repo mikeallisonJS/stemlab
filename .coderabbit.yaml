@@ -8,3 +8,15 @@ reviews:
     # release (see phoebe.config.ts). Findings about them belong upstream in
     # JesusFilm/phoebe, not in a per-repo fork of the prompts.
     - '!.phoebe/prompts/**'
+    # Third-party agent skills, synced unedited from upstream by `npx skills update`
+    # and pinned in skills-lock.json. Findings about them belong upstream, and the
+    # next update overwrites a local fix. Skills written in this repo stay reviewed,
+    # which is why each vendored skill is listed by name (an exclusion can't be
+    # re-included). Add a line when a skill is added to skills-lock.json.
+    - '!skills-lock.json'
+    - '!.agents/skills/catch-up/**'
+    - '!.agents/skills/leaving-pr-comments/**'
+    - '!.agents/skills/modernize/**'
+    - '!.claude/skills/catch-up/**'
+    - '!.claude/skills/leaving-pr-comments/**'
+    - '!.claude/skills/modernize/**'
