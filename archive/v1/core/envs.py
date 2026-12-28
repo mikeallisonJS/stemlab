@@ -30,7 +30,7 @@ IS_APPLE_SILICON = IS_MACOS and platform.machine() == "arm64"
 MARKER_FILE = "captainstems.json"
 
 # PyTorch builds verified with the bundled backends
-TORCH_SPEC = "torch>=2.3,<2.15"
+TORCH_SPEC = "torch>=2.3,<2.17"
 TORCH_CUDA_INDEX = "https://download.pytorch.org/whl/cu126"
 TORCH_CPU_INDEX = "https://download.pytorch.org/whl/cpu"
 
