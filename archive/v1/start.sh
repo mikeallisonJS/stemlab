@@ -7,13 +7,13 @@
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 cd "$SCRIPT_DIR"
 
-# Prefer Python 3.10: it is the version every model supports
-if command -v python3.10 &> /dev/null; then
-    PYTHON=python3.10
+# Prefer Python 3.15; models are installed with Python 3.10, 3.11 or uv
+if command -v python3.15 &> /dev/null; then
+    PYTHON=python3.15
 elif command -v python3 &> /dev/null; then
     PYTHON=python3
 else
-    echo "Python 3 is not installed. Please install Python 3.10 to use CaptainStems."
+    echo "Python 3 is not installed. Please install Python 3.15 to use CaptainStems."
     exit 1
 fi
 
