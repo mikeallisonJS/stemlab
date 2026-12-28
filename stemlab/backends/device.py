@@ -17,7 +17,7 @@ FLAVORS = ("cuda", "rocm", "mps", "cpu")
 
 TORCH_INDEX = {
     "cuda": "https://download.pytorch.org/whl/cu126",
-    "rocm": "https://download.pytorch.org/whl/rocm6.3",
+    "rocm": "https://download.pytorch.org/whl/rocm7.2",
     "mps": None,
     "cpu": "https://download.pytorch.org/whl/cpu",
 }
