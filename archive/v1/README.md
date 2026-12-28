@@ -223,7 +223,7 @@ pretrained networks, converted to ONNX during installation.
 | Python version | Compatibility      | Notes                                                        |
 | -------------- | ------------------ | ------------------------------------------------------------ |
 | 3.10.x         | ✅ **Recommended** | Every model can be installed                                 |
-| 3.9.x          | ⚠️ Limited         | Spleeter and D3Net only                                      |
+| 3.9.x          | ⚠️ Limited         | Spleeter only                                                |
 | 3.11.x         | ⚠️ Limited         | Everything except D3Net                                      |
 | 3.12.x         | ⚠️ Limited         | Demucs and Band-Split RoFormer only                          |
 | 3.13.x         | ⚠️ Limited         | The application runs; models need a second Python (see below) |
