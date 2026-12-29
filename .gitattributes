@@ -1,3 +1,6 @@
 # Shell scripts must keep Unix line endings to run on macOS and Linux
 *.sh text eol=lf
 *.bat text eol=crlf
+# Impeccable's launchers, stored as upstream stores them: cmd.exe needs CRLF, sh needs LF.
+impeccable.cmd text eol=crlf
+**/skills/impeccable/scripts/impeccable text eol=lf
