@@ -28,9 +28,10 @@ Power-user stem separation workbench. Python engine + CLI (`stemlab/`), FastAPI 
 ## Agent skills
 
 Skills live in `.agents/skills/` and `.claude/skills/` (the same files twice, so Codex, Claude Code and Windows
-checkouts all find them), installed from `mattpocock/skills`, `t3dotgg/tstack` and `cursor/plugins` (`unslop`) and
-pinned by `skills-lock.json`. Don't edit them here; update with `npx skills update -p -y`, then copy any folder it
-turned into a symlink back. A skill added to the lock also needs its two lines in `.coderabbit.yaml`.
+checkouts all find them), installed from `mattpocock/skills`, `t3dotgg/tstack`, `cursor/plugins` (`unslop`),
+`anthropics/skills` (`frontend-design`) and `pbakaus/impeccable`, and pinned by `skills-lock.json`. Don't edit them
+here; update with `npx skills update -p -y`, then copy any folder it turned into a symlink back. A skill added to the
+lock also needs its two lines in `.coderabbit.yaml`.
 
 - Issue tracker: GitHub Issues on `mikeallisonJS/stemlab`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 - Triage labels: the five defaults (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`).
