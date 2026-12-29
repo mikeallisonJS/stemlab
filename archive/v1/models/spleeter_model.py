@@ -37,7 +37,7 @@ class SpleeterModel(BaseModel):
     # Spleeter's own dependencies, minus TensorFlow which is platform specific
     REQUIREMENTS = [
         "httpx[http2]>=0.29.0,<0.30.0",
-        "typer>=0.3.2,<0.4.0",
+        "typer>=0.28.0,<0.29.0",
         "pandas>=2.3.3,<3.0.0",
         "norbert>=0.2.1,<0.3.0",
         "numpy<1.24",
