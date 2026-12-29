@@ -37,17 +37,17 @@ class D3NetModel(BaseModel):
     REQUIREMENTS = [
         "nnabla==1.39.0",
         "numpy~=1.26.0",
-        "protobuf~=3.20",
         "typing_extensions>=4.7.1",
-        "ml_dtypes>=0.5.0",
+        "ml_dtypes>=0.5.4",
         "soundfile",
         "pyyaml",
     ]
 
-    # onnx asks for a newer protobuf than NNabla allows, but its exporter runs on
-    # NNabla's. nnabla-converter's own dependencies would pull in TensorFlow.
+    # onnx needs a newer protobuf than NNabla allows, and NNabla runs on it, so it
+    # replaces NNabla's here. nnabla-converter's own dependencies would pull in TensorFlow.
     NO_DEPS_REQUIREMENTS = [
-        "onnx==1.21.0",
+        "protobuf~=6.33.5",
+        "onnx==1.23.2",
         "nnabla-converter==1.39.0",
     ]
 
