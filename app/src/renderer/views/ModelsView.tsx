@@ -35,7 +35,9 @@ function Updates({ shell }: { shell: StemlabShell }) {
   };
   return (
     <p className="muted updates">
-      Desktop app {shell.version ?? ""} · <button className="small" disabled={busy} onClick={check}>Check for updates</button> {result}
+      <span>Desktop app {shell.version ?? ""}</span>
+      <button className="small" disabled={busy} onClick={check}>Check for updates</button>
+      {result && <span>{result}</span>}
     </p>
   );
 }
@@ -78,7 +80,7 @@ function Doctor({ system, onChanged }: { system: SystemInfo; onChanged: () => vo
             <span className="field-help">AMD's Windows wheels are built per GPU: gfx1151 Ryzen AI Max, gfx1150 Ryzen AI 300, gfx110X RX 7000, gfx120X RX 9000</span>
           </label>
         )}
-        <button className="small" disabled={busy || !changed} onClick={apply}>Apply</button>
+        <button disabled={busy || !changed} onClick={apply}>Apply</button>
       </div>
       {error && <div className="banner error" role="alert">{error}</div>}
       {system.bootstrap?.error && <div className="banner warning">{system.bootstrap.error}</div>}
@@ -93,7 +95,10 @@ function Doctor({ system, onChanged }: { system: SystemInfo; onChanged: () => vo
         </div>
       )}
       {matches && shell && (
-        <p className="muted">Changed the flavor? <button className="small" onClick={() => shell.bootstrap()}>Reinstall the model libraries</button></p>
+        <p className="muted">
+          <span>Changed the flavor?</span>
+          <button className="small" onClick={() => shell.bootstrap()}>Reinstall the model libraries</button>
+        </p>
       )}
     </div>
   );
@@ -102,7 +107,7 @@ function Doctor({ system, onChanged }: { system: SystemInfo; onChanged: () => vo
 /** The registry and what the machine can run: fetch curated models, add your own. */
 export function ModelsView({ system, models, onChanged }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ id: string; message: string } | null>(null);
   const [form, setForm] = useState(EMPTY);
 
   const act = async (id: string, action: () => Promise<unknown>) => {
@@ -112,10 +117,13 @@ export function ModelsView({ system, models, onChanged }: Props) {
       await action();
       onChanged();
     } catch (e) {
-      setError(`${id}: ${(e as Error).message}`);
+      setError({ id, message: `${id}: ${(e as Error).message}` });
     }
     setBusy(null);
   };
+
+  const rowError = error && models?.models.some((model) => model.id === error.id) ? error : null;
+  const formError = error && !rowError ? error : null;
 
   const add = () => {
     const name = (path: string) => path.replace(/^.*[\\/]/, "");
@@ -137,48 +145,53 @@ export function ModelsView({ system, models, onChanged }: Props) {
     act(form.id || "new model", () => api.addModel(manifest, files).then(() => setForm(EMPTY)));
   };
 
-  const row = (model: ModelInfo) => (
-    <tr key={model.id}>
+  const row = (model: ModelInfo) => [
+    <tr key={model.id} className={rowError?.id === model.id ? "has-error" : undefined}>
       <td><strong>{model.id}</strong><div className="muted">{model.notes}</div></td>
       <td>{model.backend}<div className="muted">{model.arch}</div></td>
       <td>{model.stems.join(", ")}</td>
       <td className="scores" title={model.benchmark}>
         {model.scores && Object.entries(model.scores).map(([stem, value]) => (
-          <div key={stem}><span className="muted">{stem}</span> {value.toFixed(1)}</div>
+          <div key={stem} className="score"><span className="muted">{stem}</span> {value.toFixed(1)}</div>
         ))}
         {model.scores && model.benchmark && <div className="muted small-print">{model.benchmark}</div>}
       </td>
       <td className="muted">{model.license}</td>
-      <td>
+      <td className="actions">
         {model.installed ? (
           <button className="small" disabled={busy !== null} onClick={() => {
             if (window.confirm(`Delete ${model.id} and its weights?`)) act(model.id, () => api.removeModel(model.id));
           }}>Remove</button>
         ) : model.curated ? (
-          <button className="small primary" disabled={busy !== null} onClick={() => act(model.id, () => api.fetchModel(model.id))}>
+          <button className="small" disabled={busy !== null} onClick={() => act(model.id, () => api.fetchModel(model.id))}>
             {busy === model.id ? "Downloading..." : `Fetch ${size(model.download_bytes)}`}
           </button>
         ) : (
           <span className="muted">incomplete</span>
         )}
       </td>
-    </tr>
-  );
+    </tr>,
+    rowError?.id === model.id && (
+      <tr key={`${model.id}-error`} className="row-error">
+        <td colSpan={6}><div className="banner error" role="alert">{rowError.message}</div></td>
+      </tr>
+    ),
+  ];
 
   return (
     <div className="models-view">
       <section>
-        <h3>This machine</h3>
+        <h2>This machine</h2>
         {system ? (
           <table className="facts">
             <tbody>
               <tr><th>GPU</th><td>{system.gpu ? `${system.gpu}${system.vram_mb ? ` (${Math.round(system.vram_mb / 1024)} GB)` : ""}` : "none detected"}</td></tr>
               <tr><th>Torch flavor</th><td>{system.flavor}{system.flavor_source === "override" ? ` (override; detected ${system.detected_flavor})` : ""}{system.rocm_target ? ` · ${system.rocm_target}` : ""}</td></tr>
-              <tr><th>torch</th><td>{system.torch.version ? `${system.torch.version} · ${system.torch.cuda ? (system.torch.hip ? "ROCm" : "CUDA") : system.torch.mps ? "MPS" : "CPU only"}` : "not installed: run stemlab bootstrap"}</td></tr>
-              <tr><th>onnxruntime</th><td>{system.onnxruntime.version ? `${system.onnxruntime.version} · ${system.onnxruntime.providers.map((p) => p.replace("ExecutionProvider", "")).join(", ")}` : "not installed"}</td></tr>
-              <tr><th>FFmpeg</th><td>{system.ffmpeg ?? "not found"}</td></tr>
+              <tr><th>torch</th><td className={system.torch.version ? undefined : "warn-text"}>{system.torch.version ? `${system.torch.version} · ${system.torch.cuda ? (system.torch.hip ? "ROCm" : "CUDA") : system.torch.mps ? "MPS" : "CPU only"}` : "not installed: run stemlab bootstrap"}</td></tr>
+              <tr><th>onnxruntime</th><td className={system.onnxruntime.version ? undefined : "warn-text"}>{system.onnxruntime.version ? `${system.onnxruntime.version} · ${system.onnxruntime.providers.map((p) => p.replace("ExecutionProvider", "")).join(", ")}` : "not installed"}</td></tr>
+              <tr><th>FFmpeg</th><td className={system.ffmpeg ? undefined : "warn-text"}>{system.ffmpeg ?? "not found"}</td></tr>
               {Object.entries(system.backends).map(([name, versions]) => (
-                <tr key={name}><th>backend {name}</th><td>{"error" in versions ? `unavailable: ${versions.error}` : Object.entries(versions).map(([k, v]) => `${k} ${v}`).join(", ")}</td></tr>
+                <tr key={name}><th>backend {name}</th><td className={"error" in versions ? "warn-text" : undefined}>{"error" in versions ? `unavailable: ${versions.error}` : Object.entries(versions).map(([k, v]) => `${k} ${v}`).join(", ")}</td></tr>
               ))}
               <tr><th>Data folder</th><td>{system.home} · cache {size(system.cache_bytes) || "empty"}</td></tr>
             </tbody>
@@ -189,9 +202,10 @@ export function ModelsView({ system, models, onChanged }: Props) {
       </section>
 
       <section>
-        <h3>Models</h3>
-        <p className="muted">Registry: {models?.root}. Weights are downloaded from their publishers and verified by SHA-256; they carry their own licenses.</p>
-        {error && <div className="banner error" role="alert">{error}</div>}
+        <h2>Models</h2>
+        {models ? (
+          <p className="muted">Registry: {models.root}. Weights are downloaded from their publishers and verified by SHA-256; they carry their own licenses.</p>
+        ) : <p className="muted">Loading...</p>}
         {models && Object.entries(models.problems).map(([id, problem]) => (
           <div key={id} className="banner warning">{id}: broken manifest: {problem}</div>
         ))}
@@ -202,7 +216,7 @@ export function ModelsView({ system, models, onChanged }: Props) {
       </section>
 
       <section>
-        <h3>Add your own model</h3>
+        <h2>Add your own model</h2>
         <p className="muted">Copies the files into the registry and writes the manifest. For MSST give the architecture (its --model_type, e.g. mel_band_roformer) and the config YAML; for Demucs the bag .yaml as config and its .th files as weights.</p>
         <div className="form add-model">
           <label className="field"><span className="field-name">id</span><input value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} placeholder="my-vocal-model" /></label>
@@ -218,6 +232,7 @@ export function ModelsView({ system, models, onChanged }: Props) {
           <label className="field"><span className="field-name">license</span><input value={form.license} onChange={(e) => setForm({ ...form, license: e.target.value })} /></label>
           <label className="field"><span className="field-name">notes</span><input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>
         </div>
+        {formError && <div className="banner error" role="alert">{formError.message}</div>}
         <button className="primary" disabled={busy !== null || !form.id || !form.weights || !form.stems} onClick={add}>Add model</button>
       </section>
     </div>

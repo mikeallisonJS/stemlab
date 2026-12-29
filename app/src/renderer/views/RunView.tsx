@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { api } from "../api";
 import { FilePicker } from "../components/FilePicker";
+import { Icon } from "../components/Icon";
 import type { InputFile, Job, JobEvent, RecipeData, Validation } from "../types";
 
 interface Props {
@@ -101,102 +102,115 @@ export function RunView({ recipe, validation, jobs, logs, inputs, setInputs, onJ
 
   const ordered = [...jobs].reverse();
   const selected = jobs.find((job) => job.id === selectedId) ?? ordered[0] ?? null;
+  const selectedLog = selected ? (logs[selected.id] ?? []).map(describe).filter(Boolean).join("\n") : "";
+  const selectedActive = selected?.status === "queued" || selected?.status === "running";
   const lastFolder = inputs.length ? inputs[inputs.length - 1].path.replace(/[\\/][^\\/]*$/, "") : undefined;
 
   return (
     <div className="run-view">
-      <section className="run-setup">
-        <h3>Run “{recipe.name}”</h3>
-        {validation && !validation.ok && <div className="banner error">The recipe has a problem: {validation.error}</div>}
+      <div className="run-side">
+        <section className="run-setup">
+          <div className="section-head">
+            <h2 title={recipe.name}>Run “{recipe.name}”</h2>
+          </div>
+          {validation && !validation.ok && <div className="banner error">The recipe has a problem: {validation.error}</div>}
 
-        <div className={`drop${dragging ? " over" : ""}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            if (!e.dataTransfer.files.length) return;
-            const shell = window.stemlab;
-            if (shell) addPaths(Array.from(e.dataTransfer.files).map(shell.pathForFile));
-            else upload(e.dataTransfer.files);
-          }}>
-          Drop audio files here
-          <div className="drop-actions">
-            <button onClick={() => setPicker("files")}>Browse...</button>
-            <form onSubmit={(e) => {
+          <div className={`drop${dragging ? " over" : ""}`}
+            onDragOver={(e) => {
               e.preventDefault();
-              if (typedPath.trim()) addPaths([typedPath.trim().replace(/^"|"$/g, "")]).then(() => setTypedPath(""));
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              if (!e.dataTransfer.files.length) return;
+              const shell = window.stemlab;
+              if (shell) addPaths(Array.from(e.dataTransfer.files).map(shell.pathForFile));
+              else upload(e.dataTransfer.files);
             }}>
-              <input value={typedPath} onChange={(e) => setTypedPath(e.target.value)} placeholder="or paste a file path and press Enter" aria-label="File path" />
-            </form>
+            Drop audio files here
+            <div className="drop-actions">
+              <button onClick={() => setPicker("files")}>Browse...</button>
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                if (typedPath.trim()) addPaths([typedPath.trim().replace(/^"|"$/g, "")]).then(() => setTypedPath(""));
+              }}>
+                <input value={typedPath} onChange={(e) => setTypedPath(e.target.value)} placeholder="or paste a file path and press Enter" aria-label="File path" />
+              </form>
+            </div>
           </div>
-        </div>
 
-        <ul className="inputs">
-          {inputs.map((item) => (
-            <li key={item.path} title={item.path}>
-              <span className="grow">{item.name}</span>
-              <span className="muted">{item.duration ? clock(item.duration) : ""}</span>
-              <button className="small" title="Remove" onClick={() => setInputs(inputs.filter((other) => other.path !== item.path))}>×</button>
-            </li>
-          ))}
-          {!inputs.length && <li className="muted">No files yet.</li>}
-        </ul>
+          <ul className="inputs">
+            {inputs.map((item) => (
+              <li key={item.path} title={item.path}>
+                <span className="grow">{item.name}</span>
+                <span className="muted">{item.duration ? clock(item.duration) : ""}</span>
+                <button className="small icon-only" title="Remove" aria-label={`Remove ${item.name}`}
+                  onClick={() => setInputs(inputs.filter((other) => other.path !== item.path))}>
+                  <Icon name="close" />
+                </button>
+              </li>
+            ))}
+            {!inputs.length && <li className="muted">No files yet.</li>}
+          </ul>
 
-        <label className="field">
-          <span className="field-name">output folder</span>
-          <div className="path-row">
-            <input value={outDir} onChange={(e) => setOutDir(e.target.value)} placeholder="next to each input file" />
-            <button onClick={() => setPicker("folder")}>Browse...</button>
+          <label className="field">
+            <span className="field-name">output folder</span>
+            <div className="path-row">
+              <input value={outDir} onChange={(e) => setOutDir(e.target.value)} placeholder="next to each input file" />
+              <button onClick={() => setPicker("folder")}>Browse...</button>
+            </div>
+            <span className="field-help">
+              Each file gets a folder named “track [recipe]” holding its stems and run.json. Dropped files are copied into
+              the app’s data folder first, so without a folder chosen here their stems go to its “outputs” folder.
+            </span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} />
+            Reuse cached intermediate stems
+          </label>
+
+          {error && <div className="banner error" role="alert">{error}</div>}
+          <button className="primary big" disabled={busy || !inputs.length || !validation?.ok} onClick={run}>
+            {inputs.length > 1 ? `Run on ${inputs.length} files` : "Run"}
+          </button>
+        </section>
+
+        <section className="run-queue">
+          <div className="section-head">
+            <h2>Queue</h2>
+            <button className="small" onClick={onRefresh}>Refresh</button>
           </div>
-          <span className="field-help">
-            Each file gets a folder named “track [recipe]” holding its stems and run.json. Dropped files are copied into
-            the app’s data folder first, so without a folder chosen here their stems go to its “outputs” folder.
-          </span>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} />
-          Reuse cached intermediate stems
-        </label>
-
-        {error && <div className="banner error" role="alert">{error}</div>}
-        <button className="primary big" disabled={busy || !inputs.length || !validation?.ok} onClick={run}>
-          {inputs.length > 1 ? `Run on ${inputs.length} files` : "Run"}
-        </button>
-      </section>
-
-      <section className="run-queue">
-        <div className="section-head">
-          <h3>Queue</h3>
-          <button className="small" onClick={onRefresh}>Refresh</button>
-        </div>
-        <ul className="jobs">
-          {ordered.map((job) => (
-            <li key={job.id} className={`job status-${job.status}${selected?.id === job.id ? " selected" : ""}`} onClick={() => setSelectedId(job.id)}>
-              <span className="grow">{job.track}</span>
-              <span className="muted">{job.recipe}</span>
-              <span className={`badge status-${job.status}`}>{job.status}</span>
-            </li>
-          ))}
-          {!ordered.length && <li className="muted">Nothing has run yet.</li>}
-        </ul>
-      </section>
+          <ul className="jobs">
+            {ordered.map((job) => (
+              <li key={job.id} className={`job status-${job.status}${selected?.id === job.id ? " selected" : ""}`}>
+                <button className="job-row" title={job.track} aria-current={selected?.id === job.id} onClick={() => setSelectedId(job.id)}>
+                  <span className="job-text">
+                    <span className="job-track">{job.track}</span>
+                    <span className="job-recipe muted">{job.recipe}</span>
+                  </span>
+                  <span className={`badge status-${job.status}`}>{job.status}</span>
+                </button>
+              </li>
+            ))}
+            {!ordered.length && <li className="muted">Nothing has run yet.</li>}
+          </ul>
+        </section>
+      </div>
 
       <section className="run-detail">
         {selected ? (
           <>
             <div className="section-head">
-              <h3>{selected.track}</h3>
+              <h2 title={selected.track}>{selected.track}</h2>
               <span className={`badge status-${selected.status}`}>{selected.status}</span>
               <span className="spacer" />
               {(selected.status === "queued" || selected.status === "running") && (
                 <button className="danger" onClick={() => api.cancelJob(selected.id).then(onRefresh)}>Cancel</button>
               )}
               {selected.status !== "queued" && (
-                <button className="primary" onClick={() => onShowResults(selected)}>Results</button>
+                <button className={selected.status === "finished" ? "primary" : undefined} onClick={() => onShowResults(selected)}>Results</button>
               )}
               {selected.status !== "queued" && selected.status !== "running" && (
                 <button onClick={() => api.deleteJob(selected.id).then(onRefresh)}>Remove</button>
@@ -213,7 +227,7 @@ export function RunView({ recipe, validation, jobs, logs, inputs, setInputs, onJ
                   <li key={name} className={`node-row status-${node.status}`}>
                     <span className={`dot op-${node.op}`} />
                     <span className="node-name">{name}</span>
-                    <span className="muted node-op">{node.op}{node.model ? ` · ${node.model}` : ""}</span>
+                    <span className="muted node-op" title={node.model ?? undefined}>{node.op}{node.model ? ` · ${node.model}` : ""}</span>
                     <progress value={node.fraction} max={1} aria-label={`${name} progress`} />
                     <span className="node-state">
                       {node.status === "running" ? (node.fraction > 0 || !node.message ? `${Math.round(node.fraction * 100)}%` : node.message) : node.status}
@@ -226,13 +240,15 @@ export function RunView({ recipe, validation, jobs, logs, inputs, setInputs, onJ
             {selected.order.flatMap((name) => (selected.nodes[name].warnings ?? []).map((warning) => (
               <div key={name + warning} className="banner warning">{name}: {warning}</div>
             )))}
-            <h4>Log</h4>
-            <pre className="log">
-              {(logs[selected.id] ?? []).map(describe).filter(Boolean).join("\n") || "No events yet."}
-            </pre>
+            {(selectedLog || selectedActive) && (
+              <>
+                <h3>Log</h3>
+                <pre className="log">{selectedLog || "No events yet."}</pre>
+              </>
+            )}
           </>
         ) : (
-          <p className="muted">Choose files and run the recipe. Progress of every node shows up here.</p>
+          <p className="empty">Choose files and run the recipe. Progress of every node shows up here.</p>
         )}
       </section>
 

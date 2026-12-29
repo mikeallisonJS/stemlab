@@ -145,14 +145,23 @@ export function App() {
 
   if (fatal && !schema) {
     return (
-      <div className="fatal">
-        <h1>Stemlab</h1>
-        <div className="banner error" role="alert">{fatal}</div>
-        <button onClick={() => window.location.reload()}>Try again</button>
+      <div className="app">
+        <header><h1>Stemlab</h1></header>
+        <main className="startup">
+          <div className="banner error" role="alert">{fatal}</div>
+          <button onClick={() => window.location.reload()}>Try again</button>
+        </main>
       </div>
     );
   }
-  if (!schema) return <div className="fatal muted">Loading...</div>;
+  if (!schema) {
+    return (
+      <div className="app">
+        <header><h1>Stemlab</h1></header>
+        <main className="startup muted">Loading...</main>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -167,12 +176,12 @@ export function App() {
           ))}
         </nav>
         <span className="spacer" />
-        <span className="muted">
+        <span className="muted system">
           {system ? `${system.gpu ?? "CPU"} · ${system.flavor} · v${system.version}` : ""}
         </span>
-        <a className="muted" href="https://github.com/sponsors/mikeallisonJS" target="_blank" rel="noreferrer"
+        <a href="https://github.com/sponsors/mikeallisonJS" target="_blank" rel="noreferrer"
           title="Stemlab is free; sponsoring on GitHub keeps it going">Sponsor</a>
-        <a className="muted" href="https://captainssounds.com/donate" target="_blank" rel="noreferrer"
+        <a href="https://captainssounds.com/donate" target="_blank" rel="noreferrer"
           title="Stemlab is free; a donation keeps it going">Donate</a>
       </header>
 

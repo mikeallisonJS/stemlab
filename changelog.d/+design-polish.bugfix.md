@@ -1,0 +1,1 @@
+Tidies the app's interface: controls share one size and line up, small text is easier to read, the Run and Results views fit the smallest window, and every control shows hover and keyboard focus. The recipe graph fits the window when a recipe loads, dialogs close with Escape, and errors appear next to what failed.
