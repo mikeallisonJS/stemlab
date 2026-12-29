@@ -38,7 +38,7 @@ class SpleeterModel(BaseModel):
     REQUIREMENTS = [
         "httpx[http2]>=0.29.0,<0.30.0",
         "typer>=0.3.2,<0.4.0",
-        "pandas>=1.3.0,<2.0.0",
+        "pandas>=2.3.3,<3.0.0",
         "norbert>=0.2.1,<0.3.0",
         "numpy<1.24",
         "ffmpeg-python>=0.2.0,<0.3.0",
