@@ -3,6 +3,7 @@ import WaveSurfer from "wavesurfer.js";
 
 import { api } from "../api";
 import { FilePicker } from "../components/FilePicker";
+import { Icon } from "../components/Icon";
 import { MIX } from "../recipe";
 import type { Job, Op, Peaks } from "../types";
 
@@ -53,6 +54,7 @@ function TrackRow(props: TrackRowProps) {
   const playerRef = useRef<WaveSurfer | null>(null);
   const [peaks, setPeaks] = useState<Peaks | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
   const callbacks = useRef({ onReady, onGone, onSeek });
   callbacks.current = { onReady, onGone, onSeek };
 
@@ -60,6 +62,7 @@ function TrackRow(props: TrackRowProps) {
     let cancelled = false;
     setPeaks(null);
     setError(null);
+    setImageFailed(false);
     api
       .peaks(job.id, track.node, track.stem)
       .then((result) => !cancelled && setPeaks(result))
@@ -107,7 +110,9 @@ function TrackRow(props: TrackRowProps) {
   return (
     <div className={`track op-${track.op}${active ? " active" : ""}`}>
       <div className="track-head">
-        <button className="small" title="Play this stem" onClick={onSolo}>▶</button>
+        <button className="small icon-only" title="Play this stem" aria-label={`Play ${track.label}`} onClick={onSolo}>
+          <Icon name="play" size={10} />
+        </button>
         <span className="track-label">{track.label}</span>
         {peaks && <span className="muted">RMS {peaks.rms_db.toFixed(1)} dB · peak {peaks.peak_db.toFixed(1)} dB</span>}
         {track.stem === "residual" && metrics && (
@@ -117,21 +122,24 @@ function TrackRow(props: TrackRowProps) {
           </span>
         )}
         <span className="spacer" />
-        <button className={`small ab${role === "A" ? " on" : ""}`} onClick={() => onAssign("A")} aria-pressed={role === "A"}>A</button>
-        <button className={`small ab${role === "B" ? " on" : ""}`} onClick={() => onAssign("B")} aria-pressed={role === "B"}>B</button>
+        <button className={`small ab${role === "A" ? " on" : ""}`} onClick={() => onAssign("A")} aria-pressed={role === "A"}
+          aria-label={`A: ${track.label}`}>A</button>
+        <button className={`small ab${role === "B" ? " on" : ""}`} onClick={() => onAssign("B")} aria-pressed={role === "B"}
+          aria-label={`B: ${track.label}`}>B</button>
       </div>
       {error ? <div className="banner error">{error}</div> : (
         <div className="wave-box">
-          <div ref={container} className="wave">{!peaks && <span className="muted">Loading...</span>}</div>
-          {!active && duration > 0 && <div className="playhead" style={{ left: `${(position / duration) * 100}%` }} />}
+          <div ref={container} className="wave">{!peaks && <span className="wave-loading">Loading...</span>}</div>
+          {peaks && !active && duration > 0 && <div className="playhead" style={{ left: `${(position / duration) * 100}%` }} />}
         </div>
       )}
-      {spectrogram && (
+      {spectrogram && !error && !imageFailed && (
         <div className="spectrogram" onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           if (duration > 0) onSeek(((e.clientX - box.left) / box.width) * duration);
         }}>
-          <img src={api.spectrogramUrl(job.id, track.node, track.stem)} alt={`Spectrogram of ${track.label}`} loading="lazy" />
+          <img src={api.spectrogramUrl(job.id, track.node, track.stem)} alt={`Spectrogram of ${track.label}`} loading="lazy"
+            onError={() => setImageFailed(true)} />
           {duration > 0 && <div className="playhead" style={{ left: `${(position / duration) * 100}%` }} />}
         </div>
       )}
@@ -166,6 +174,7 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
   const [volume, setVolume] = useState(0.8);
   const [picker, setPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState<ReadonlySet<string>>(new Set());
 
   const activeKey = side === "A" ? a : b;
   const state = useRef({ activeKey, playing, position, volume });
@@ -220,6 +229,7 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
 
   const onReady = useCallback((key: string, player: WaveSurfer, length: number) => {
     players.current.set(key, player);
+    setReady((current) => new Set(current).add(key));
     setDuration((current) => Math.max(current, length));
     player.setTime(state.current.position);
     player.on("timeupdate", (seconds: number) => {
@@ -236,6 +246,11 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
 
   const onGone = useCallback((key: string) => {
     players.current.delete(key);
+    setReady((current) => {
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -275,24 +290,26 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
           </select>
         </label>
         <button onClick={() => setPicker(true)}>Open run.json...</button>
-        <span className="spacer" />
-        <label className="check">
-          <input type="checkbox" checked={spectrogram} onChange={(e) => setSpectrogram(e.target.checked)} />
-          Spectrograms
-        </label>
-        <label>
-          Volume
-          <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Volume" />
-        </label>
+        <div className="toolbar-group toolbar-end">
+          <label className="check">
+            <input type="checkbox" checked={spectrogram} onChange={(e) => setSpectrogram(e.target.checked)} />
+            Spectrograms
+          </label>
+          <label>
+            Volume
+            <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Volume" />
+          </label>
+        </div>
       </div>
 
-      {error && <div className="banner error" role="alert">{error}</div>}
+      {error && <div className="banner error flush" role="alert">{error}</div>}
 
       {job ? (
         <>
           <div className="transport">
-            <button className="primary big" onClick={toggle} disabled={!activeKey} aria-label={playing ? "Pause" : "Play"}>
-              {playing ? "❚❚ Pause" : "▶ Play"}
+            <button className="primary big" onClick={toggle} disabled={!activeKey || !ready.has(activeKey)} aria-label={playing ? "Pause" : "Play"}>
+              <Icon name={playing ? "pause" : "play"} />
+              {playing ? "Pause" : "Play"}
             </button>
             <div className="ab-switch" role="group" aria-label="A/B">
               <button className={side === "A" ? "on" : ""} onClick={() => switchSide("A", a)} disabled={!a}>A · {label(a)}</button>
@@ -302,58 +319,62 @@ export function ResultsView({ jobs, jobId, setJobId, onOpened }: Props) {
             <span className="muted">Space plays, X switches A/B. Click a waveform to jump; all stems stay in sync.</span>
           </div>
 
-          {job.status === "running" && <div className="banner">This run is still going. Stems appear here as their nodes finish.</div>}
-          {job.error && <div className="banner error">{job.error}</div>}
-          {analyses.map((name) => {
-            const metrics = job.nodes[name].info.metrics!;
-            return (
-              <div key={name} className="analysis">
-                <strong>{name}</strong>: the chain lost {metrics.residual_vs_mix_db.toFixed(1)} dB relative to the mix
-                (residual {metrics.residual_rms_db.toFixed(1)} dBFS RMS, mix {metrics.mix_rms_db.toFixed(1)} dBFS)
-                {metrics.si_sdr_db !== undefined && <> · SI-SDR of {metrics.si_sdr_stem}: {metrics.si_sdr_db.toFixed(2)} dB</>}
-                <button className="small" onClick={() => {
-                  setA(`${name}/residual`);
-                  if (job.has_mix) setB("mix/mix");
-                  switchSide("A", `${name}/residual`);
-                }}>Hear the residual</button>
-              </div>
-            );
-          })}
+          <div className="results-scroll">
+            {job.status === "running" && <div className="banner">This run is still going. Stems appear here as their nodes finish.</div>}
+            {job.error && <div className="banner error">{job.error}</div>}
+            {analyses.map((name) => {
+              const metrics = job.nodes[name].info.metrics!;
+              return (
+                <div key={name} className="analysis">
+                  <span>
+                    <strong>{name}</strong>: the chain lost {metrics.residual_vs_mix_db.toFixed(1)} dB relative to the mix
+                    (residual {metrics.residual_rms_db.toFixed(1)} dBFS RMS, mix {metrics.mix_rms_db.toFixed(1)} dBFS)
+                    {metrics.si_sdr_db !== undefined && <> · SI-SDR of {metrics.si_sdr_stem}: {metrics.si_sdr_db.toFixed(2)} dB</>}
+                  </span>
+                  <button className="small" onClick={() => {
+                    setA(`${name}/residual`);
+                    if (job.has_mix) setB("mix/mix");
+                    switchSide("A", `${name}/residual`);
+                  }}>Hear the residual</button>
+                </div>
+              );
+            })}
 
-          <div className="tracks">
-            {tracks.map((track) => (
-              <TrackRow key={`${job.id}/${track.key}`} job={job} track={track}
-                role={track.key === a ? "A" : track.key === b ? "B" : null}
-                active={track.key === activeKey} spectrogram={spectrogram} position={position} duration={duration}
-                onReady={onReady} onGone={onGone} onSeek={seekAll}
-                onAssign={(role) => {
-                  if (role === "A") setA(track.key);
-                  else setB(track.key);
-                  if (role === side) {
-                    if (state.current.playing) playKey(track.key);
-                  }
-                }}
-                onSolo={() => {
-                  setA(track.key);
-                  setSide("A");
-                  playKey(track.key);
-                }} />
-            ))}
-            {!tracks.length && <p className="muted">No stems yet.</p>}
-          </div>
-
-          {job.outputs.length > 0 && (
-            <div className="outputs">
-              <h4>Exported files</h4>
-              <p className="muted">{job.output_dir}</p>
-              <ul>
-                {job.outputs.map((output) => <li key={output.file}><code>{output.file}</code></li>)}
-              </ul>
+            <div className="tracks">
+              {tracks.map((track) => (
+                <TrackRow key={`${job.id}/${track.key}`} job={job} track={track}
+                  role={track.key === a ? "A" : track.key === b ? "B" : null}
+                  active={track.key === activeKey} spectrogram={spectrogram} position={position} duration={duration}
+                  onReady={onReady} onGone={onGone} onSeek={seekAll}
+                  onAssign={(role) => {
+                    if (role === "A") setA(track.key);
+                    else setB(track.key);
+                    if (role === side) {
+                      if (state.current.playing) playKey(track.key);
+                    }
+                  }}
+                  onSolo={() => {
+                    setA(track.key);
+                    setSide("A");
+                    playKey(track.key);
+                  }} />
+              ))}
+              {!tracks.length && <p className="muted">No stems yet.</p>}
             </div>
-          )}
+
+            {job.outputs.length > 0 && (
+              <div className="outputs">
+                <h2 className="minor">Exported files</h2>
+                <p className="muted">{job.output_dir}</p>
+                <ul>
+                  {job.outputs.map((output) => <li key={output.file}><code>{output.file}</code></li>)}
+                </ul>
+              </div>
+            )}
+          </div>
         </>
       ) : (
-        <p className="muted pad">Run a recipe, or open the run.json of an earlier run, to look at its stems here.</p>
+        <p className="empty pad">Run a recipe, or open the run.json of an earlier run, to look at its stems here.</p>
       )}
 
       {picker && (

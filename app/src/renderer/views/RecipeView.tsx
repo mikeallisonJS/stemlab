@@ -15,6 +15,8 @@ import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api } from "../api";
+import { Icon } from "../components/Icon";
+import { Modal } from "../components/Modal";
 import { SchemaForm } from "../components/SchemaForm";
 import {
   MIX,
@@ -91,6 +93,7 @@ function RecipeCard({ data, selected }: NodeProps<Node<CardData>>) {
 }
 
 const nodeTypes = { recipe: RecipeCard };
+const FIT = { maxZoom: 1 };
 
 interface Props {
   recipe: RecipeData;
@@ -109,6 +112,8 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
   const [examples, setExamples] = useState<{ file: string; name: string; yaml: string }[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const layoutFor = useRef<string>("");
+  const openInput = useRef<HTMLInputElement>(null);
+  const [layoutCount, setLayoutCount] = useState(0);
 
   useEffect(() => {
     api.recipes().then(setExamples).catch(() => setExamples([]));
@@ -119,6 +124,7 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
     if (layoutFor.current !== recipe.name) {
       layoutFor.current = recipe.name;
       setPositions(autoLayout(recipe, schema.ops));
+      setLayoutCount((count) => count + 1);
       return;
     }
     const missing = names.filter((name) => !(name in positions));
@@ -258,15 +264,16 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
     setSelected(name);
   };
 
-  const rename = (from: string, to: string) => {
+  const rename = (from: string, to: string): boolean => {
     const clean = to.trim().replace(/[^A-Za-z0-9_-]/g, "_");
-    if (!clean || clean === from || clean === MIX || clean in recipe.nodes) return;
+    if (!clean || clean === from || clean === MIX || clean in recipe.nodes) return false;
     setPositions((current) => {
       const { [from]: moved, ...rest } = current;
       return moved ? { ...rest, [clean]: moved } : rest;
     });
     setRecipe(renameNode(recipe, from, clean));
     setSelected(clean);
+    return true;
   };
 
   const loadYaml = async (text: string) => {
@@ -301,54 +308,55 @@ export function RecipeView({ recipe, setRecipe, schema, models, validation, onRu
   };
 
   const node = selected && selected !== MIX ? recipe.nodes[selected] : null;
+  const problem = message ?? (Object.keys(recipe.nodes).length > 0 && validation && !validation.ok ? validation.error : null);
 
   return (
     <div className="recipe-view">
       <div className="toolbar">
-        <label>
-          Recipe
-          <input className="name-input" value={recipe.name} aria-label="Recipe name"
-            onChange={(e) => {
-              layoutFor.current = e.target.value;
-              setRecipe({ ...recipe, name: e.target.value });
-            }} />
-        </label>
-        <select value="" aria-label="Load an example" onChange={(e) => {
-          const example = examples.find((item) => item.file === e.target.value);
-          if (example) loadYaml(example.yaml);
-        }}>
-          <option value="">Load example...</option>
-          {examples.map((example) => (
-            <option key={example.file} value={example.file}>{example.name}</option>
-          ))}
-        </select>
-        <label className="button">
-          Open YAML...
-          <input type="file" accept=".yaml,.yml" hidden onChange={(e) => {
+        <div className="toolbar-group">
+          <label>
+            Recipe
+            <input className="name-input" value={recipe.name} aria-label="Recipe name"
+              onChange={(e) => {
+                layoutFor.current = e.target.value;
+                setRecipe({ ...recipe, name: e.target.value });
+              }} />
+          </label>
+          <select value="" aria-label="Load an example" onChange={(e) => {
+            const example = examples.find((item) => item.file === e.target.value);
+            if (example) loadYaml(example.yaml);
+          }}>
+            <option value="">Load example...</option>
+            {examples.map((example) => (
+              <option key={example.file} value={example.file}>{example.name}</option>
+            ))}
+          </select>
+          <button onClick={() => openInput.current?.click()}>Open YAML...</button>
+          <input ref={openInput} type="file" accept=".yaml,.yml" hidden onChange={(e) => {
             openFile(e.target.files?.[0]);
             e.target.value = "";
           }} />
-        </label>
-        <button onClick={download}>Save YAML</button>
-        <button onClick={() => setYamlOpen(true)}>Edit as YAML</button>
-        <span className="spacer" />
-        <span className="add-label">Add node:</span>
-        {(Object.keys(schema.ops) as Op[]).map((op) => (
-          <button key={op} className={`add op-${op}`} onClick={() => addNode(op)}>{op}</button>
-        ))}
-        <button onClick={() => setPositions(autoLayout(recipe, schema.ops))}>Tidy</button>
-        <button className="primary" onClick={onRun} disabled={!validation?.ok}>Run...</button>
+          <button onClick={download}>Save YAML</button>
+          <button onClick={() => setYamlOpen(true)}>Edit as YAML</button>
+        </div>
+        <div className="toolbar-group add-nodes">
+          <span className="add-label">Add node:</span>
+          {(Object.keys(schema.ops) as Op[]).map((op) => (
+            <button key={op} className={`add op-${op}`} onClick={() => addNode(op)}>{op}</button>
+          ))}
+        </div>
+        <div className="toolbar-group toolbar-end">
+          <button onClick={() => setPositions(autoLayout(recipe, schema.ops))}>Tidy</button>
+          <button className="primary" onClick={onRun} disabled={!validation?.ok}>Run...</button>
+        </div>
       </div>
-
-      {(message || (validation && !validation.ok)) && (
-        <div className="banner error" role="alert">{message ?? validation?.error}</div>
-      )}
 
       <div className="recipe-body">
         <div className="graph">
-          <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange} onConnect={onConnect} fitView minZoom={0.2} deleteKeyCode={["Delete", "Backspace"]}
-            forceColorMode="dark" proOptions={{ hideAttribution: true }}>
+          {problem && <div className="banner error" role="alert">{problem}</div>}
+          <ReactFlow key={layoutCount} nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange} onConnect={onConnect} fitView fitViewOptions={FIT} minZoom={0.2}
+            deleteKeyCode={["Delete", "Backspace"]} forceColorMode="dark" proOptions={{ hideAttribution: true }}>
             <Background gap={24} />
             <Controls showInteractive={false} />
           </ReactFlow>
@@ -385,7 +393,7 @@ function NodePanel(props: {
   schema: Schema;
   models: ModelInfo[];
   resolved?: Record<string, unknown>;
-  onRename: (to: string) => void;
+  onRename: (to: string) => boolean;
   onChange: (node: NodeData, outputsChanged: boolean) => void;
   onDelete: () => void;
 }) {
@@ -408,6 +416,10 @@ function NodePanel(props: {
     for (const stem of outputsOf(otherNode, schema.ops[otherNode.op], models)) available.push(makeRef(other, stem));
   }
 
+  const commitName = () => {
+    if (!onRename(draftName)) setDraftName(name);
+  };
+
   const setParams = (params: Record<string, unknown>) => {
     const cleaned = compact(params);
     const { params: _old, ...rest } = node;
@@ -416,13 +428,13 @@ function NodePanel(props: {
 
   return (
     <div>
-      <h3>
+      <h2>
         <span className={`dot op-${node.op}`} /> {node.op}
-      </h3>
+      </h2>
       <label className="field">
         <span className="field-name">name</span>
-        <input value={draftName} onChange={(e) => setDraftName(e.target.value)} onBlur={() => onRename(draftName)}
-          onKeyDown={(e) => e.key === "Enter" && onRename(draftName)} />
+        <input value={draftName} onChange={(e) => setDraftName(e.target.value)} onBlur={commitName}
+          onKeyDown={(e) => e.key === "Enter" && commitName()} />
       </label>
 
       {info.model && (
@@ -477,7 +489,7 @@ function NodePanel(props: {
         </label>
       )}
 
-      <h4>Inputs</h4>
+      <h3>Inputs</h3>
       {info.inputs.map((slot) => {
         const refs = slotRefs(node, slot.name);
         return (
@@ -488,7 +500,10 @@ function NodePanel(props: {
                 {refs.map((ref, index) => (
                   <div key={ref + index} className="ref-row">
                     <code>{ref}</code>
-                    <button className="small" title="Remove" onClick={() => onChange(withSlotRefs(node, slot.name, refs.filter((_, i) => i !== index), true), false)}>×</button>
+                    <button className="small icon-only" title="Remove" aria-label={`Remove ${ref}`}
+                      onClick={() => onChange(withSlotRefs(node, slot.name, refs.filter((_, i) => i !== index), true), false)}>
+                      <Icon name="close" />
+                    </button>
                   </div>
                 ))}
                 <select value="" aria-label={`Add to ${slot.name}`} onChange={(e) => e.target.value && onChange(withSlotRefs(node, slot.name, [...refs, e.target.value], true), false)}>
@@ -506,7 +521,7 @@ function NodePanel(props: {
         );
       })}
 
-      <h4>Parameters</h4>
+      <h3>Parameters</h3>
       {paramSchema ? (
         <SchemaForm schema={paramSchema} root={schema.recipe} value={(node.params ?? {}) as Record<string, unknown>}
           onChange={setParams} resolved={resolved} />
@@ -527,28 +542,34 @@ function RecipePanel({ recipe, setRecipe, schema, selectedMix }: {
 }) {
   const merged: JsonSchema = { type: "object", properties: {} };
   const fields = merged.properties as Record<string, JsonSchema>;
+  const perBackend: Record<string, string[]> = {};
+  const differing = new Set<string>();
   for (const [backendName, backend] of Object.entries(schema.backends)) {
     for (const [name, field] of Object.entries(backend.properties ?? {})) {
       const known = fields[name];
+      (perBackend[name] ??= []).push(`${backendName}: ${field.description}`);
       if (!known) {
         fields[name] = { ...field, default: undefined, title: backendName };
       } else if (known.type !== field.type || known.minimum !== field.minimum || known.maximum !== field.maximum) {
-        fields[name] = {
-          type: "number",
-          description: `Differs per backend. ${known.title}: ${known.description} / ${backendName}: ${field.description}. A node only takes the value if it fits its backend.`,
-        };
+        differing.add(name);
       }
     }
   }
+  for (const name of differing) {
+    fields[name] = {
+      type: "number",
+      description: `Differs per backend. ${perBackend[name].join(" / ")}. A node only takes the value if it fits its backend.`,
+    };
+  }
   return (
     <div>
-      <h3>{selectedMix ? "mix" : "Recipe"}</h3>
+      <h2>{selectedMix ? "mix" : "Recipe"}</h2>
       <p className="muted">
         {selectedMix
           ? "The input file. Every recipe starts here; choose the file when you run it."
           : "Select a node to edit it. Drag from an output on the right of a node to an input on the left of another to connect them; select a connection and press Delete to remove it."}
       </p>
-      <h4>Defaults</h4>
+      <h3>Defaults</h3>
       <p className="muted">Applied to every separate and postprocess node unless the node sets its own value.</p>
       <SchemaForm schema={merged} value={recipe.defaults ?? {}} onChange={(defaults) => {
         const cleaned = compact(defaults);
@@ -570,25 +591,23 @@ function YamlDialog({ recipe, onApply, onClose }: {
     api.recipeYaml(recipe).then(setText).catch((e: Error) => setError(e.message));
   }, []);
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Recipe as YAML">
-        <h3>Recipe as YAML</h3>
-        {error && <div className="banner error">{error}</div>}
-        <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
-        <div className="modal-buttons">
-          <button onClick={() => navigator.clipboard?.writeText(text)}>Copy</button>
-          <span className="spacer" />
-          <button onClick={onClose}>Cancel</button>
-          <button className="primary" onClick={async () => {
-            try {
-              await api.parseRecipe(text);
-            } catch (e) {
-              return setError((e as Error).message);
-            }
-            if (await onApply(text)) onClose();
-          }}>Apply</button>
-        </div>
+    <Modal label="Recipe as YAML" onClose={onClose}>
+      <h2>Recipe as YAML</h2>
+      {error && <div className="banner error">{error}</div>}
+      <textarea value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} aria-label="Recipe as YAML" />
+      <div className="modal-buttons">
+        <button onClick={() => navigator.clipboard?.writeText(text)}>Copy</button>
+        <span className="spacer" />
+        <button onClick={onClose}>Cancel</button>
+        <button className="primary" onClick={async () => {
+          try {
+            await api.parseRecipe(text);
+          } catch (e) {
+            return setError((e as Error).message);
+          }
+          if (await onApply(text)) onClose();
+        }}>Apply</button>
       </div>
-    </div>
+    </Modal>
   );
 }
