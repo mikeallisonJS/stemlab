@@ -26,7 +26,9 @@ Double-click `start.bat`, or run it from a terminal:
 start.bat
 ```
 
-It creates a virtual environment on first use, installs the dependencies and starts the application.
+It creates a virtual environment on first use, with Python 3.15 if the `py` launcher finds it and another
+installed Python otherwise, installs the dependencies and starts the application. With 3.15, models still
+need Python 3.10, 3.11 or uv.
 
 ### macOS and Linux
 
