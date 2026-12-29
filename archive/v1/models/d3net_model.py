@@ -74,7 +74,7 @@ class D3NetModel(BaseModel):
     def _install(self, log: LogCallback, cancel_event: Optional[threading.Event]) -> None:
         """Install NNabla and ONNX Runtime, then fetch and convert the pretrained networks."""
         # The DirectML build runs on any DirectX 12 GPU and includes the CPU provider
-        runtime = "onnxruntime-directml==1.18.1" if sys.platform == "win32" else "onnxruntime==1.18.1"
+        runtime = "onnxruntime-directml==1.23.0" if sys.platform == "win32" else "onnxruntime==1.23.2"
         self.env.pip(["install"] + self.REQUIREMENTS + [runtime], log, cancel_event)
         self.env.pip(["install", "--no-deps"] + self.NO_DEPS_REQUIREMENTS, log, cancel_event)
         self.env.run_python(
