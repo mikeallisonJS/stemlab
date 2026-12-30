@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const UV_VERSION = "0.14.0";
-export const PYTHON_VERSION = "3.12";
+export const PYTHON_VERSION = "3.13";
 
 export interface Python {
   command: string;
