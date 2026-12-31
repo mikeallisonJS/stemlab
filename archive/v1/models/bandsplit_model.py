@@ -40,7 +40,7 @@ class BandSplitModel(BaseModel):
         "6stems": "BS-Roformer-SW.ckpt",
     }
 
-    AUDIO_SEPARATOR_VERSION = "0.47.0"
+    AUDIO_SEPARATOR_VERSION = "0.49.2"
 
     # audio-separator names its output "<input>_(<Stem>)_<model>.wav"
     _STEM_IN_FILENAME = re.compile(r"_\(([^()]+)\)_")

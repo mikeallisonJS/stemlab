@@ -16,7 +16,7 @@ Each backend lives in its own virtual environment:
 | --------- | -------------------------------- | ------------------------- | ----------------------------------------- |
 | demucs    | demucs 4.1.0                     | PyTorch (CUDA/MPS/CPU)    | v4: htdemucs, htdemucs_ft, htdemucs_6s; v3: hdemucs_mmi, mdx, mdx_extra |
 | spleeter  | spleeter 2.4.2                   | TensorFlow 2.12           | 2stems, 4stems, 5stems                    |
-| bandsplit | audio-separator 0.47.0           | PyTorch (CUDA/MPS/CPU)    | BS-RoFormer vocals, BS-RoFormer SW 6 stems |
+| bandsplit | audio-separator 0.49.2           | PyTorch (CUDA/MPS/CPU)    | BS-RoFormer vocals, BS-RoFormer SW 6 stems |
 | d3net     | nnabla 1.39.0 + onnxruntime 1.23 | ONNX Runtime (DirectML/CPU) | Sony's pretrained D3Net (standard, fast)  |
 
 ### Audio Libraries
