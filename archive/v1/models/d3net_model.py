@@ -46,7 +46,7 @@ class D3NetModel(BaseModel):
     # onnx needs a newer protobuf than NNabla allows, and NNabla runs on it, so it
     # replaces NNabla's here. nnabla-converter's own dependencies would pull in TensorFlow.
     NO_DEPS_REQUIREMENTS = [
-        "protobuf~=6.33.6",
+        "protobuf~=7.37.1",
         "onnx==1.23.2",
         "nnabla-converter==1.39.0",
     ]
